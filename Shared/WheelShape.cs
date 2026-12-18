@@ -25,6 +25,17 @@ namespace RealWheelPhysics
         internal static HkShape TyreSphere(float radius, float centre) =>
             new HkConvexTranslateShape(new HkSphereShape(radius), new Vector3(0f, centre, 0f), HkReferencePolicy.TakeOwnership);
 
+        // a contact pushing more along the axle than across it (its normal within 45 degrees of the axle) pushes the
+        // wheel sideways; one across it carries the wheel, as ground rising outward does under the tyre's outer edge
+        private const float SidewaysShare = 0.7071068f;
+
+        // whether a contact on the sphere is to be switched off: beyond the tyre's outer face, where the tyre is not, and
+        // pushing the wheel sideways (a rock, a wall or a block beside it; never the ground carrying it).
+        // along: the contact point along the axle from the model's origin, signed outward; outerFace: the tyre's outer face
+        // the same way; axleShare: |the contact normal along the axle|
+        internal static bool BesideTyre(float along, float outerFace, float axleShare) =>
+            along > outerFace && axleShare > SidewaysShare;
+
         // where the sphere sits along the axle: Outside of the tyre's width from its centre, away from the vehicle
         // (outward: +1 or -1 along the model's Y; 0 leaves it at the centre)
         internal static float SphereCentre(float axleMin, float axleMax, int outward) =>

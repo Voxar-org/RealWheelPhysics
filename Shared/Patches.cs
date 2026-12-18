@@ -12,6 +12,7 @@ using Sandbox.Game.Entities;
 using Sandbox.Game.World;
 using Sandbox;
 using VRage.Game.Entity;
+using VRageMath;
 
 namespace RealWheelPhysics
 {
@@ -114,6 +115,12 @@ namespace RealWheelPhysics
             WheelMode.Seen(wheel, state);
             if (!Settings.Enabled)
                 return true; // the game's own handling of every callback its limit lets through
+            if (BesideTyre(wheel, grid, ref value))
+            {
+                var point = value.ContactProperties;
+                point.IsDisabled = true; // as MyCharacter switches off a ladder's contacts
+                return false;
+            }
             bool runGame = CountGameCallback(value.ContactProperties);
             var other = value.GetOtherEntity(grid) as MyEntity;
             bool voxel = other is MyVoxelBase;
@@ -132,6 +139,25 @@ namespace RealWheelPhysics
                 Traction.AddContactPoint(grip, frame, body.CenterOfMassWorld, contact.Position, contact.Normal, value.ContactProperties.ImpulseApplied);
             }
             return runGame;
+        }
+
+        // whether this contact lies on the part of the wheel's sphere beyond its tyre's outer face and pushes the wheel
+        // sideways (WheelShape.BesideTyre): something beside the wheel where the tyre is not
+        private static bool BesideTyre(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value)
+        {
+            var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
+            if (tyre == null || tyre.Outward == 0)
+                return false;
+            var physics = grid.Physics;
+            if (physics == null)
+                return false;
+            var model = wheel.WorldMatrix;
+            var contact = value.ContactPoint;
+            Vector3D point = physics.ClusterToWorld(contact.Position);
+            float along = (float)Vector3D.Dot(point - model.Translation, model.Up) * tyre.Outward;
+            float outerFace = tyre.Outward > 0 ? tyre.AxleMax : -tyre.AxleMin;
+            float axleShare = Math.Abs(Vector3.Dot(contact.Normal, (Vector3)model.Up));
+            return WheelShape.BesideTyre(along, outerFace, axleShare);
         }
 
         // counts this callback of its contact point for the game; false past the game's own limit

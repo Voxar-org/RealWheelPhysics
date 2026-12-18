@@ -57,8 +57,10 @@ reaches the server in multiplayer.
   the axle to a quarter of the tyre's width outside the tyre's centre, away from the axle stub that joins the
   suspension (both read from the model's vertices). A real tyre's tread is flat: leaning toward the outside of a turn
   it bears on its outer edge, half the width out, where the vehicle tips over; a sphere's contact stays under its
-  centre however the wheel leans, and a quarter lies between driving straight and tipping. A sphere and not a
-  cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a
+  centre however the wheel leans, and a quarter lies between driving straight and tipping. The sphere reaches past the
+  tyre's outer face; there, where the tyre is not, contacts that push the wheel sideways (rocks, walls, blocks beside
+  it) are switched off. Contacts that carry the wheel stay, so ground rising outward still holds it up. A sphere and
+  not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a
   rover on cylinders bobs.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an
   earlier physics step, so it trails behind the wheel by the distance driven in between. Here it is moved every frame to
@@ -108,6 +110,8 @@ dotnet test Tests/HavokTests -c Release
   ice, also multithreaded, also with contacts the game had silenced), and climbs 20° at g (µ cos 20° − sin 20°).
 - The plugin's sphere pushes the same and slides sideways over unwelded triangle edges at 15 and 30 m/s without being
   lifted.
+- A wall beside the tyre, within the sphere's reach past the tyre's outer face, does not touch the wheel; ground rising
+  outward at 30°, which touches the sphere past that face, still carries it.
 - A whole Wallaroo (its measured masses, inertias, suspension, restitution and wheel response modifier) bobs on
   cylinders and rolls flat on spheres. Driven on the plugin's spheres over triangles it stays on its line and down, on
   ice and on rock. (With the spheres at the tyres' centres it drifted off its line on rock at speed; cause not
