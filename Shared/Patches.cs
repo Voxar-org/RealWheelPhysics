@@ -146,14 +146,13 @@ namespace RealWheelPhysics
             return runGame;
         }
 
-        // whether this contact is not the shape's to take (WheelShape): on the tyre's body, terrain and one that carries the
-        // wheel (the sphere's); on the sphere past the tyre's faces, terrain and one that does not carry it (something
-        // beside or on the wheel where the tyre is not, the body's). Terrain meets the wheel only under the tyre.
+        // whether this contact is not the shape's to take (WheelShape): on the tyre's body, one that carries the wheel (the
+        // sphere's) and terrain but on the tyre's outer side; on the sphere past the tyre's faces, terrain and one that does
+        // not carry the wheel (something beside or on the wheel where the tyre is not, the body's). Terrain meets the wheel
+        // under the tyre and on its outer face.
         private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, MyEntity other, ref HkContactPointEvent value, bool onBody)
         {
             bool terrain = other is MyVoxelBase;
-            if (onBody && terrain)
-                return true;
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
             if (tyre == null)
                 return false;
@@ -174,6 +173,9 @@ namespace RealWheelPhysics
             // suspension's dummy + Forward x Height, Height negative (MyMotorSuspension.FillConstraintData)
             float carry = WheelShape.Carry(contact.Normal, (Vector3)(point - centre), Vector3.Zero,
                 (Vector3)suspension.WorldMatrix.Forward, (Vector3)model.Up);
+            if (onBody && terrain)
+                return tyre.Outward == 0 || !WheelShape.FromOuterSide(contact.Normal, (Vector3)(point - centre), Vector3.Zero,
+                    (Vector3)model.Up * tyre.Outward);
             return onBody ? WheelShape.Carries(carry) : WheelShape.BesideTyre(along, tyre.AxleMin, tyre.AxleMax, carry);
         }
 

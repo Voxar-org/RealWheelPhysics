@@ -18,8 +18,8 @@ namespace RealWheelPhysics
     // out where the tyre is not. So a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width,
     // a little smaller than the sphere so it stays off flat ground. The two share the contacts (Patches): the sphere
     // takes everything under the tyre and, past its faces, what carries the wheel (a grid it rests on there); the body
-    // takes everything else (grids, floating objects, characters beside or on the tyre). Terrain meets the wheel only
-    // under the tyre: it passes the body and the sphere's sides. A flat side meets the sphere at its pole, past the tyre's face, so without
+    // takes everything else (grids, floating objects, characters beside or on the tyre). Terrain meets the wheel under
+    // the tyre and on its outer face (a bank beside it): it passes the sphere's sides and the rest of the body. A flat side meets the sphere at its pole, past the tyre's face, so without
     // the body a grid pressed against the wheel's side would pass through.
     internal static class WheelShape
     {
@@ -64,6 +64,19 @@ namespace RealWheelPhysics
 
         // whether a contact's push carries the wheel (Carry)
         internal static bool Carries(float carry) => carry >= CarryShare;
+
+        // a contact pushing the wheel inward more along the axle than across it (its normal within 45 degrees of the axle)
+        // comes from the tyre's outer side
+        private const float SideShare = 0.7071068f;
+
+        // whether a contact pushes the wheel in from its outer side: normal (either sign) turned toward the sphere's
+        // centre, along -outward (outward: the axle's direction away from the vehicle)
+        internal static bool FromOuterSide(Vector3 normal, Vector3 point, Vector3 sphereCentre, Vector3 outward)
+        {
+            if (Vector3.Dot(normal, sphereCentre - point) < 0f)
+                normal = -normal;
+            return Vector3.Dot(normal, -outward) > SideShare;
+        }
 
         // the share of a contact's push that carries the wheel: normal (either sign, as Havok gives it) turned toward the
         // sphere's centre, along suspensionWay (the way the suspension gives) with the axle taken out

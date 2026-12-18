@@ -63,8 +63,8 @@ reaches the server in multiplayer.
   against the wheel meets the sphere at its pole, past the tyre's face, where its contacts are switched off. Each wheel
   also gets a cylinder across the tyre's width, 2 cm smaller than the sphere so it stays off flat ground. It takes
   everything that does not carry the wheel (grids, floating objects, characters beside or on the tyre); its contacts
-  that carry the wheel are switched off. Terrain meets the wheel only under the tyre's width: it passes the body and the
-  sphere's sides. A contact's shape key names the shape it touched. A sphere and
+  that carry the wheel are switched off. Terrain meets the wheel under the tyre's width and on its outer face (a bank
+  beside the wheel); it passes the sphere's sides and the rest of the body. A contact's shape key names the shape it touched. A sphere and
   not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a
   rover on cylinders bobs.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an
