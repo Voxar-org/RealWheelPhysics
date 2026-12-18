@@ -14,8 +14,8 @@ namespace WheelFriction
     // A wheel is rubber: its friction against a surface is rubber x surface, and only the surface changes.
     // The game makes the wheel's own factor 0.087-35 (MyMotorSuspension.PropagateFriction), so a wheel at friction 0.8
     // grips ice (0.15) with about 5 and rock (1.0) with about 34; a sliding tyre then stops dead and trips the vehicle.
-    // These patches keep the suspension's friction curve but scale it to 0-1, and give every wheel-voxel contact
-    // wheel x surface material, including the slow contacts the game leaves at Havok's mix of the two bodies.
+    // These patches keep the suspension's friction curve but scale it to 0-1, and give every wheel-voxel contact point
+    // wheel x surface material, including the ones the game never handles and leaves at Havok's mix of the two bodies.
 
     [HarmonyPatch(typeof(MyMotorSuspension), "PropagateFriction")]
     internal static class PropagateFrictionPatch
@@ -39,9 +39,6 @@ namespace WheelFriction
     {
         // free bit in the contact's UserData next to MyGridContactInfo.ContactFlags (0x1, 0x8-0x80): friction already set
         private const uint FrictionSetFlag = 0x100;
-
-        // the game handles contacts at or above this separating speed itself (MyGridPhysics.RigidBody_ContactPointCallbackImpl)
-        private const float GameHandledSeparatingVelocity = 0.3f;
 
         private static readonly AccessTools.FieldRef<MyGridPhysics, MyCubeGrid> GridField =
             AccessTools.FieldRefAccess<MyGridPhysics, MyCubeGrid>("m_grid");
@@ -72,12 +69,6 @@ namespace WheelFriction
             var grid = GridField(physics);
             if (grid == null || grid.BlocksCount != 1)
                 return false;
-            if (Math.Abs(value.SeparatingVelocity) >= GameHandledSeparatingVelocity)
-                return false;
-            var props = value.ContactProperties;
-            uint flags = props.UserData.AsUint;
-            if ((flags & FrictionSetFlag) != 0)
-                return false;
             MyWheel wheel = null;
             foreach (var block in grid.GetFatBlocks())
             {
@@ -89,10 +80,28 @@ namespace WheelFriction
             var other = value.GetOtherEntity(grid) as MyEntity;
             if (!(other is MyVoxelBase))
                 return false;
-            var info = new MyGridContactInfo(ref value, grid, other);
-            props.Friction = wheel.Friction * (info.VoxelSurfaceMaterial?.Friction ?? 1f);
-            props.UserData = HkContactUserData.UInt(flags | FrictionSetFlag);
-            return true;
+
+            // A wheel body gets at most CallbackLimit contact callbacks a step (MyWheel.OnAddedToScene sets 2), so the
+            // other contact points of the same wheel-ground pair would keep Havok's mix of the two bodies' frictions.
+            // Set every point of the pair from this callback, as MyGridPhysics.RigidBody_CollisionAddedCallbackClient
+            // walks them. The ground material is read at this callback's point: the points lie in one tyre patch.
+            var pair = value.Base;
+            int count = pair.NrContactPoints;
+            float friction = float.NaN;
+            bool applied = false;
+            for (int i = 0; i < count; i++)
+            {
+                var point = pair.GetContactPointPropertiesAt(i);
+                uint flags = point.UserData.AsUint;
+                if ((flags & FrictionSetFlag) != 0)
+                    continue;
+                if (float.IsNaN(friction))
+                    friction = wheel.Friction * (new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial?.Friction ?? 1f);
+                point.Friction = friction;
+                point.UserData = HkContactUserData.UInt(flags | FrictionSetFlag);
+                applied = true;
+            }
+            return applied;
         }
     }
 }
