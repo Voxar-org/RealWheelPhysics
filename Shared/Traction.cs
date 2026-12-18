@@ -30,6 +30,9 @@ namespace RealWheelPhysics
         // the frames a smallest radius reading counts for
         internal const ulong RadiusAge = 30;
 
+        // one physics step (MyEngineConstants.PHYSICS_STEP_SIZE_IN_SECONDS)
+        internal const float StepSeconds = 1f / 60f;
+
         // share of a new frame's speed change in the expected change (see ExpectedChange)
         internal const float ChangeSmoothing = 0.2f;
 
@@ -239,7 +242,7 @@ namespace RealWheelPhysics
             Vector3? normal = Normal(grip, frame);
             if (!float.IsNaN(held) && !float.IsNaN(radius) && normal.HasValue)
             {
-                Push(grip, frame, impulse, normal.Value, radius, held, inertia, wheel.LinearVelocity, wheel.AngularVelocity,
+                Push(grip, frame, impulse, normal.Value, radius, held, inertia, wheel.AngularDamping, wheel.LinearVelocity, wheel.AngularVelocity,
                     out Vector3 linear, out Vector3 angular, out Vector3 pushAt);
                 wheel.ApplyPointImpulse(linear, wheel.CenterOfMassWorld + pushAt);
                 wheel.ApplyAngularImpulse(angular);
@@ -265,11 +268,11 @@ namespace RealWheelPhysics
         // The push for this frame.
         //   drive: the game's angular drive impulse (its direction the axle, signed); normal: the ground normal toward the
         //   wheel; radius: the tyre's rolling radius; held: what its ground contacts hold (Held); axleInertia: the wheel's
-        //   moment of inertia about its axle; linearVelocity, angularVelocity: the wheel body's.
+        //   moment of inertia about its axle; angularDamping, linearVelocity, angularVelocity: the wheel body's.
         //   linearImpulse goes on the tyre's centre (pushAt, from the wheel's centre of mass: the ground pushes there, beside
         //   the centre of mass when the tyre is), angularImpulse about the centre of mass.
         internal static void Push(Grip grip, ulong frame, Vector3 drive, Vector3 normal, float radius, float held, float axleInertia,
-            Vector3 linearVelocity, Vector3 angularVelocity, out Vector3 linearImpulse, out Vector3 angularImpulse, out Vector3 pushAt)
+            float angularDamping, Vector3 linearVelocity, Vector3 angularVelocity, out Vector3 linearImpulse, out Vector3 angularImpulse, out Vector3 pushAt)
         {
             linearImpulse = angularImpulse = pushAt = Vector3.Zero;
             float driveLength = drive.Length();
@@ -300,8 +303,11 @@ namespace RealWheelPhysics
                 // Havok's own friction along rolling in the step since the last push: a force F at the contact point
                 // turns the wheel by -F * r about its axle (the axle turns freely, and the game lifts the axle friction
                 // while it drives), so F = -I * (spin change) / r. The ground gives the drive's push, at most friction x
-                // load, in all; Havok's share comes off this push.
-                float havokFriction = grip.SpinFrame + 1 == frame ? -axleInertia * (spin - grip.SpinAfter) / radius : 0f;
+                // load, in all; Havok's share comes off this push. The wheel's angular damping (the game gives every grid
+                // body 0.1/s, MyPerGameSettings.DefaultAngularDamping) slows the spin too, and is not the ground: the spin
+                // it leaves is what the change counts from.
+                float undamped = grip.SpinAfter * (1f - angularDamping * StepSeconds);
+                float havokFriction = grip.SpinFrame + 1 == frame ? -axleInertia * (spin - undamped) / radius : 0f;
                 float ground = System.Math.Min(driveLength / radius, available);
                 push = System.Math.Max(0f, System.Math.Min(ground - havokFriction, 2f * available));
                 // turn the wheel to roll with its speed over the ground after this frame, instead of being spun
