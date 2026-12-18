@@ -33,6 +33,9 @@ namespace WheelFriction
         // share of a new frame's speed change in the expected change (see ExpectedChange)
         internal const float ChangeSmoothing = 0.2f;
 
+        // how much of the ground normal's running sum a new contact replaces (see AddContactPoint)
+        internal const float NormalSmoothing = 0.2f;
+
         internal sealed class Grip
         {
             internal sealed class Reading { public ulong Frame; public float Sum; }   // Frame: the pair's last callback
@@ -42,6 +45,9 @@ namespace WheelFriction
             // edge read more (their normal is tilted), so the smallest recent reading counts.
             internal float Radius = float.NaN;
             internal ulong RadiusFrame;
+            // the ground normal at the tyre's last contact callback, pointing toward the wheel
+            internal Vector3 Normal, NormalSum;
+            internal ulong NormalFrame;
             // the wheel's speed along its rolling direction at its last push frame, and its average change a frame
             internal float RollingSpeed, RollingChange;
             internal ulong RollingFrame;
@@ -93,19 +99,46 @@ namespace WheelFriction
             }
         }
 
-        // From a contact callback: the wheel centre's distance to the contact point along the contact normal.
-        internal static void AddRadius(Grip grip, ulong frame, float radius)
+        // From a contact callback: the contact point, its normal and the normal impulse it carried. The wheel centre's
+        // distance to the point along the normal is the tyre's rolling radius. The ground normal is the average of the
+        // normals weighted by what they carry: on triangle ground the points on edges have their normals tilted (an
+        // unweighted average leaned 7 degrees forward, TractionTests), and they carry little.
+        internal static void AddContactPoint(Grip grip, ulong frame, Vector3 wheelCentre, Vector3 position, Vector3 normal, float impulse)
         {
-            if (!(radius > 0f))
+            float radius = Vector3.Dot(wheelCentre - position, normal);
+            if (radius < 0f)
+            {
+                radius = -radius;
+                normal = -normal;
+            }
+            if (!(radius > 0f) || !(normal.LengthSquared() > 0.25f))
                 return;
+            normal.Normalize();
             lock (grip)
             {
+                if (impulse > 0f)
+                {
+                    bool recent = grip.NormalFrame != 0 && grip.NormalFrame + MaxAge >= frame;
+                    grip.NormalSum = (recent ? grip.NormalSum * (1f - NormalSmoothing) : Vector3.Zero) + normal * impulse;
+                    if (grip.NormalSum.LengthSquared() > 0f)
+                    {
+                        grip.Normal = Vector3.Normalize(grip.NormalSum);
+                        grip.NormalFrame = frame;
+                    }
+                }
                 if (float.IsNaN(grip.Radius) || radius <= grip.Radius || grip.RadiusFrame + RadiusAge < frame)
                 {
                     grip.Radius = radius;
                     grip.RadiusFrame = frame;
                 }
             }
+        }
+
+        // the ground normal under the tyre, or null without a recent contact
+        internal static Vector3? Normal(Grip grip, ulong frame)
+        {
+            lock (grip)
+                return grip.NormalFrame != 0 && grip.NormalFrame + MaxAge >= frame ? grip.Normal : (Vector3?)null;
         }
 
         internal static float Radius(Grip grip)
@@ -161,6 +194,68 @@ namespace WheelFriction
             Vector3 local = Vector3.TransformNormal(axle, Matrix.Transpose(orientation));
             float inverse = Vector3.Dot(Vector3.TransformNormal(local, body.InverseInertiaTensor), local);
             return inverse > 0f ? 1f / inverse : float.NaN;
+        }
+
+        // The readings need the contact callbacks of a lasting contact; the game limits a wheel's to 2 per contact point
+        // (MyWheel.OnAddedToScene), after which a resting or rolling tyre goes silent (TractionTests). Lifted, with a
+        // callback every CallbackDelay frames instead to keep their cost down.
+        internal static void LiftCallbackLimit(HkRigidBody body)
+        {
+            if (body.CallbackLimit == 0)
+                return;
+            body.CallbackLimit = 0;
+            body.ContactPointCallbackDelay = CallbackDelay;
+        }
+
+        // tyre speed over the ground a wheel without a ground reading may reach: Havok's sliding friction pushes with
+        // it (on flat ground the full friction x load, TractionTests), and the wheel does not spin. A reading comes
+        // within CallbackDelay frames of a touch, so this lasts only that long on the ground.
+        internal const float SpinSlip = 0.5f; // m/s
+
+        // which way the drives went (read through reflection while testing)
+        internal static long Pushed, Capped;
+
+        // The game's drive impulse for one wheel this frame, applied as the tyre can put it on the ground.
+        //   With a ground reading: the tyre's push (Push).
+        //   Without one (just touched down, or contacts the game silenced before the wheel's callback limit was lifted;
+        //   in the air): the game's drive, but the wheel never turns faster than SpinSlip over its ground speed, and a
+        //   wheel already turning faster is slowed by up to the drive.
+        // fallbackRadius: the tyre's radius until a contact has measured it.
+        internal static void Drive(Grip grip, ulong frame, HkRigidBody wheel, Vector3 impulse, float fallbackRadius)
+        {
+            LiftCallbackLimit(wheel); // also for a wheel that entered the world before the plugin was loaded
+            float length = impulse.Length();
+            if (length <= 0f)
+                return;
+            Vector3 axle = impulse / length;
+            float inertia = AxleInertia(wheel, axle);
+            if (float.IsNaN(inertia))
+                return;
+            float held = Held(grip, frame), radius = Radius(grip);
+            Vector3? normal = Normal(grip, frame);
+            if (!float.IsNaN(held) && !float.IsNaN(radius) && normal.HasValue)
+            {
+                Push(grip, frame, impulse, normal.Value, radius, held, inertia, wheel.LinearVelocity, wheel.AngularVelocity,
+                    out Vector3 linear, out Vector3 angular);
+                wheel.ApplyLinearImpulse(linear);
+                wheel.ApplyAngularImpulse(angular);
+                Pushed++;
+                return;
+            }
+            if (float.IsNaN(radius))
+                radius = fallbackRadius;
+            float groundSpeed;
+            Vector3 rolling = normal.HasValue ? Vector3.Cross(axle, normal.Value) : Vector3.Zero;
+            if (rolling.LengthSquared() > 0.01f)
+                groundSpeed = Vector3.Dot(wheel.LinearVelocity, Vector3.Normalize(rolling)); // signed: along the drive
+            else
+                groundSpeed = wheel.LinearVelocity.Length(); // no ground: the wheel's own speed
+            float spin = Vector3.Dot(wheel.AngularVelocity, axle);
+            float cap = (groundSpeed + SpinSlip) / radius;
+            float step = length / inertia; // what the drive can change the spin by
+            float after = System.Math.Max(System.Math.Min(spin + step, cap), spin - step);
+            wheel.ApplyAngularImpulse(axle * (inertia * (after - spin)));
+            Capped++;
         }
 
         // The push for this frame.

@@ -12,28 +12,10 @@ using VRageMath;
 namespace WheelFriction
 {
     // The game drives a wheel with an angular impulse every frame (MyMotorSuspension.Accelerate) and leaves the push on
-    // the ground to Havok's tyre friction, which breaks on voxel ground. On the ground, the drive is turned into the
-    // tyre's push here (Traction); in the air the game's drive stays.
+    // the ground to Havok's tyre friction, which breaks on voxel ground. The drive goes through Traction.Drive instead.
     [HarmonyPatch(typeof(MyMotorSuspension), "Accelerate")]
     internal static class TractionControl
     {
-        // the ground normal under the wheel, pointing toward its vehicle
-        private static bool GroundNormal(MyWheel wheel, MyMotorSuspension suspension, out Vector3 normal)
-        {
-            normal = wheel.LastUsedGroundNormal;
-            var chassis = suspension.CubeGrid.Physics;
-            var wheelPhysics = wheel.CubeGrid.Physics;
-            if (normal.LengthSquared() < 0.25f || chassis == null || wheelPhysics == null)
-                return false;
-            normal.Normalize();
-            // MyWheel collects the contact normals in either direction (checked in game: pointing into the ground);
-            // the ground is on the far side of the wheel from the vehicle's centre of mass
-            Vector3 towardVehicle = (Vector3)(chassis.CenterOfMassWorld - wheelPhysics.CenterOfMassWorld);
-            if (Vector3.Dot(normal, towardVehicle) < 0f)
-                normal = -normal;
-            return true;
-        }
-
         private static readonly MethodInfo ApplyAngularImpulse =
             AccessTools.Method(typeof(HkRigidBody), nameof(HkRigidBody.ApplyAngularImpulse), new[] { typeof(Vector3) });
         private static readonly MethodInfo ApplyDrive =
@@ -41,10 +23,6 @@ namespace WheelFriction
 
         // what each wheel's ground contacts held, filled by WheelVoxelContactPatch from the contact callbacks
         private static readonly ConditionalWeakTable<MyWheel, Traction.Grip> Grips = new ConditionalWeakTable<MyWheel, Traction.Grip>();
-
-        // which way the drives went (read through reflection while testing)
-        internal static long Pushed, NoHeld, NoRadius, NoNormal, NoInertia;
-        internal static float LastHeld, LastRadius;
 
         internal static Traction.Grip GripOf(MyWheel wheel) => Grips.GetValue(wheel, _ => new Traction.Grip());
 
@@ -73,40 +51,25 @@ namespace WheelFriction
         {
             if (suspension.TopBlock is MyWheel wheel)
             {
-                // the readings need the contact callbacks of a lasting contact: MyWheel.OnAddedToScene limits them to 2
-                // per contact (a resting or rolling tyre then goes silent, TractionTests); every CallbackDelay frames
-                // instead keeps their cost down
-                if (wheelBody.CallbackLimit != 0)
-                {
-                    wheelBody.CallbackLimit = 0;
-                    wheelBody.ContactPointCallbackDelay = Traction.CallbackDelay;
-                }
-                var grip = GripOf(wheel);
-                ulong frame = MySandboxGame.Static.SimulationFrameCounter;
-                float held = Traction.Held(grip, frame);
-                float radius = Traction.Radius(grip);
-                float length = impulse.Length();
-                LastHeld = held;
-                LastRadius = radius;
-                if (float.IsNaN(held)) NoHeld++;
-                else if (float.IsNaN(radius)) NoRadius++;
-                else if (!GroundNormal(wheel, suspension, out _)) NoNormal++;
-                if (!float.IsNaN(held) && !float.IsNaN(radius) && length > 0f && GroundNormal(wheel, suspension, out Vector3 normal))
-                {
-                    float inertia = Traction.AxleInertia(wheelBody, impulse / length);
-                    if (float.IsNaN(inertia)) NoInertia++;
-                    if (!float.IsNaN(inertia))
-                    {
-                        Pushed++;
-                        Traction.Push(grip, frame, impulse, normal, radius, held, inertia,
-                            wheelBody.LinearVelocity, wheelBody.AngularVelocity, out Vector3 linear, out Vector3 angular);
-                        wheelBody.ApplyLinearImpulse(linear);
-                        wheelBody.ApplyAngularImpulse(angular);
-                        return;
-                    }
-                }
+                Traction.Drive(GripOf(wheel), MySandboxGame.Static.SimulationFrameCounter, wheelBody, impulse,
+                    wheel.BlockDefinition.Size.X * wheel.CubeGrid.GridSizeHalf);
+                return;
             }
             wheelBody.ApplyAngularImpulse(impulse);
+        }
+    }
+
+    // The game's limit of 2 contact callbacks per point (1 in simplified simulation) is lifted as the wheel enters the
+    // world, before it touches anything (Traction.LiftCallbackLimit). The game's own handling still gets only its own
+    // number of callbacks (WheelVoxelContactPatch).
+    [HarmonyPatch(typeof(MyWheel), nameof(MyWheel.OnAddedToScene))]
+    internal static class WheelCallbackPatch
+    {
+        private static void Postfix(MyWheel __instance)
+        {
+            var body = __instance.CubeGrid.Physics?.RigidBody;
+            if (body != null)
+                Traction.LiftCallbackLimit(body);
         }
     }
 }

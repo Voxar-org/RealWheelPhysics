@@ -9,6 +9,7 @@ using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.Utils;
+using Sandbox.Game.World;
 using VRage.Game.Entity;
 using VRage.Utils;
 using VRageMath;
@@ -53,14 +54,14 @@ namespace WheelFriction
         internal static long Calls;
         internal static long Applied;
 
-        // The game limits a wheel's contact callbacks to 2 per contact point (MyWheel.OnAddedToScene, CallbackLimit 2);
-        // the push (Traction) needs a lasting contact's readings, so TractionControl lifts that limit on driven wheels.
+        // The game limits a wheel's contact callbacks to 2 per contact point, 1 in simplified simulation
+        // (MyWheel.OnAddedToScene); the push (Traction) needs a lasting contact's readings, so WheelCallbackPatch lifts it.
         // The game's own handling (MyWheel.ContactPointCallback: smoke and dust particles, trails, their sync to clients;
         // MyGridPhysics: sounds, damage) still gets only the first 2 callbacks of each point: counted in these bits of
         // the point's UserData.
         private const uint GameCallbackShift = 9;
         private const uint GameCallbackMask = 0x3u << (int)GameCallbackShift; // 0x200, 0x400
-        private const uint GameCallbackLimit = 2;
+
 
         private static bool Prefix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
@@ -126,7 +127,7 @@ namespace WheelFriction
             if (body != null)
             {
                 var contact = value.ContactPoint;
-                Traction.AddRadius(grip, frame, System.Math.Abs(Vector3.Dot(body.CenterOfMassWorld - contact.Position, contact.Normal)));
+                Traction.AddContactPoint(grip, frame, body.CenterOfMassWorld, contact.Position, contact.Normal, value.ContactProperties.ImpulseApplied);
             }
             return runGame;
         }
@@ -136,7 +137,7 @@ namespace WheelFriction
         {
             uint flags = point.UserData.AsUint;
             uint count = (flags & GameCallbackMask) >> (int)GameCallbackShift;
-            if (count >= GameCallbackLimit)
+            if (count >= (MySession.Static.SimplifiedSimulation ? 1u : 2u)) // MyWheel.OnAddedToScene
                 return false;
             point.UserData = HkContactUserData.UInt((flags & ~GameCallbackMask) | ((count + 1) << (int)GameCallbackShift));
             return true;
