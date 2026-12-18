@@ -80,20 +80,45 @@ namespace WheelFriction
             return runGame;
         }
 
+        // the suspension-mounted wheel whose grid this is, or null
+        private static MyWheel WheelOf(MyCubeGrid grid)
+        {
+            if (grid == null || grid.BlocksCount != 1)
+                return null;
+            foreach (var block in grid.GetFatBlocks())
+            {
+                var wheel = block as MyWheel;
+                return wheel != null && wheel.m_isSuspensionMounted ? wheel : null;
+            }
+            return null;
+        }
+
+        // Rubber on blocks. MyWheel.ContactPointCallback gives a wheel on an armor block (a block without a fat block)
+        // its friction x 0.07: on the game's 0-35 scale that is up to 2.45, on rubber's 0-1 here it would be 0.07, like
+        // ice, and a rover could not drive up onto a grid. After the game's handling, every point of a wheel-block pair
+        // gets the wheel's own friction: rubber x a block's surface of 1, as voxels without a friction of their own.
+        private static void Postfix(MyGridPhysics __instance, ref HkContactPointEvent value)
+        {
+            var grid = GridField(__instance);
+            var wheel = WheelOf(grid);
+            if (wheel == null || !(value.GetOtherEntity(grid) is MyCubeGrid))
+                return;
+            var pair = value.Base;
+            int count = pair.NrContactPoints;
+            for (int i = 0; i < count; i++)
+            {
+                var point = pair.GetContactPointPropertiesAt(i);
+                point.Friction = wheel.Friction;
+            }
+        }
+
         // returns whether the game handles this callback too
         private static bool Apply(MyGridPhysics physics, ref HkContactPointEvent value, out bool applied)
         {
             applied = false;
             var grid = GridField(physics);
-            if (grid == null || grid.BlocksCount != 1)
-                return true;
-            MyWheel wheel = null;
-            foreach (var block in grid.GetFatBlocks())
-            {
-                wheel = block as MyWheel;
-                break;
-            }
-            if (wheel == null || !wheel.m_isSuspensionMounted)
+            var wheel = WheelOf(grid);
+            if (wheel == null)
                 return true;
             bool runGame = CountGameCallback(value.ContactProperties);
             var other = value.GetOtherEntity(grid) as MyEntity;

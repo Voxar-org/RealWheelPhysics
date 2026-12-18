@@ -15,7 +15,9 @@ The game turns the suspension's Friction setting into a wheel friction of 0.087 
 - Debug draw: the game's physics debug draw shows spheres and cylinders on top of the models, at the size that collides.
 - No dust on ice: the game throws up its snow dust (`WheelDust_Snow`) wherever a wheel touches ice.
 
-Wheels on grids, restitution, braking and the game's sideways help (`MyWheel.SteeringLogic`) are unchanged.
+- Rubber on blocks: the game gives a wheel on an armor block its friction × 0.07, made for its 0–35 scale (up to 2.45); on rubber's 0–1 that would be 0.07, like ice. A wheel on any block gets its own friction instead, rubber × a block surface of 1.
+
+Restitution, braking and the game's sideways help (`MyWheel.SteeringLogic`) are unchanged.
 
 ## Build and load
 
