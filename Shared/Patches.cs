@@ -146,10 +146,10 @@ namespace RealWheelPhysics
         }
     }
 
-    // A suspension wheel collides as its model's sphere (or a sphere moved along the axle), smaller than its tyre and
-    // inboard of it (WheelShape). In the vehicle's physics shape it gets a sphere fitted to the tyre instead: the tyre
-    // read from the model's vertices (the outermost ring about the axle, the model's Y). The model's own collision
-    // stays, for what the game checks with it (MyMotorSuspension: whether a new wheel fits).
+    // A suspension wheel collides as its model's sphere (or a sphere moved along the axle), inboard of its tyre
+    // (WheelShape). In the vehicle's physics shape that sphere moves along the axle to where WheelShape puts it, by the
+    // tyre read from the model's vertices (TyreModel). The model's own collision stays, for what the game checks with it
+    // (MyMotorSuspension: whether a new wheel fits).
     [HarmonyPatch]
     internal static class TyreSpherePatch
     {
@@ -184,9 +184,9 @@ namespace RealWheelPhysics
             return shape.ShapeType == HkShapeType.Sphere ? ((HkSphereShape)shape).Radius : float.NaN;
         }
 
-        // the game's sphere at the tyre's centre; null keeps the model's own collision
+        // the game's sphere, moved along the axle (WheelShape); null keeps the model's own collision
         private static HkShape[] Fit(TyreModel tyre, float radius) =>
-            tyre == null ? null : new[] { WheelShape.TyreSphere(radius, tyre.AxleMin, tyre.AxleMax) };
+            tyre == null ? null : new[] { WheelShape.TyreSphere(radius, WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax, tyre.Outward)) };
     }
 
     // The game sets a grid's contact callback limit again when its body is made, its shape rebuilt or it turns static or

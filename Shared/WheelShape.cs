@@ -8,15 +8,26 @@ namespace RealWheelPhysics
     // and lies from -0.16 to +0.50 along the axle, the model's Y). The vehicle sits 9 cm lower than its tyres show, its
     // wheels turn 13 % faster than the ground under them, and its track is 0.34 m narrower than its tyres.
     //
-    // Here the game's sphere keeps its radius and moves to the tyre's centre, so the vehicle's track is its tyres'. A
+    // Here the game's sphere keeps its radius and moves along the axle to a quarter of the tyre's width outside its
+    // centre (Outside). A real tyre's tread is flat: as a vehicle leans toward the outside of a turn, its loaded tyres
+    // bear on their outer edges, half the width out, and that is where it tips over; a sphere's contact stays under its
+    // centre however the wheel leans. A quarter lies between driving straight (the centre) and tipping (the edge). A
     // sphere because Havok rolls spheres
     // smoothly and every cylinder roughly: a doughnut (a cylinder of no length with a convex radius as wide as the
     // tyre) or a rounded cylinder bobs a rover on its suspension up to 0.09 m and drags it, on flat ground too, towed
     // without drive, at any number of the cylinder's virtual side segments (RoverTests).
     internal static class WheelShape
     {
-        // a sphere of the radius given, at the middle of the tyre's extent along the axle (the model's Y), in model space
-        internal static HkShape TyreSphere(float radius, float axleMin, float axleMax) =>
-            new HkConvexTranslateShape(new HkSphereShape(radius), new Vector3(0f, (axleMin + axleMax) * 0.5f, 0f), HkReferencePolicy.TakeOwnership);
+        // share of the tyre's width the sphere sits outside the tyre's centre
+        internal const float Outside = 0.25f;
+
+        // a sphere of the radius given, at centre along the axle (the model's Y), in model space
+        internal static HkShape TyreSphere(float radius, float centre) =>
+            new HkConvexTranslateShape(new HkSphereShape(radius), new Vector3(0f, centre, 0f), HkReferencePolicy.TakeOwnership);
+
+        // where the sphere sits along the axle: Outside of the tyre's width from its centre, away from the vehicle
+        // (outward: +1 or -1 along the model's Y; 0 leaves it at the centre)
+        internal static float SphereCentre(float axleMin, float axleMax, int outward) =>
+            (axleMin + axleMax) * 0.5f + outward * Outside * (axleMax - axleMin);
     }
 }
