@@ -5,12 +5,15 @@ using System.Security;
 using System.Text;
 using Sandbox.Definitions;
 using Sandbox.Graphics.GUI;
+using VRage.Game;
+using VRage.Input;
 using VRage.Utils;
 using VRageMath;
 
 namespace WheelFriction
 {
-    // The settings window: the game's own wheel physics instead of the plugin's, friction on blocks and the friction of
+    // The settings window: the game's own wheel physics instead of the plugin's and the key that switches it, friction
+    // on blocks and the friction of
     // every voxel material, each with the game's value beside it. Changes act at once; the window saves them when it
     // closes.
     internal sealed class SettingsScreen : MyGuiScreenBase
@@ -25,7 +28,8 @@ namespace WheelFriction
 
             float top = -Height / 2f + 0.06f;
             Controls.Add(CheckRow("Game wheel physics", top + 0.04f + RowHeight / 2f, () => !Settings.Enabled, on => WheelMode.Set(!on)));
-            float listTop = top + 0.04f + RowHeight + 0.01f, listHeight = Height - 0.24f - RowHeight - 0.01f;
+            Controls.Add(KeyRow("Switch key", top + 0.04f + RowHeight * 1.5f));
+            float listTop = top + 0.04f + 2f * RowHeight + 0.01f, listHeight = Height - 0.24f - 2f * RowHeight - 0.01f;
             var list = new MyGuiControlList(new Vector2(0f, listTop + listHeight / 2f), new Vector2(Width - 0.06f, listHeight));
             list.Controls.Add(Row("Blocks", 1f, () => Settings.BlockFriction, v => Settings.BlockFriction = v));
             var materials = MyDefinitionManager.Static.GetVoxelMaterialDefinitions()
@@ -63,6 +67,60 @@ namespace WheelFriction
             box.IsCheckedChanged = b => set(b.IsChecked);
             row.Controls.Add(box);
             return row;
+        }
+
+        // a name and a button that shows the switch key and takes the next key pressed (Escape: no change)
+        private MyGuiControlParent KeyRow(string name, float y)
+        {
+            var row = new MyGuiControlParent(new Vector2(0f, y), new Vector2(RowWidth, RowHeight));
+            row.Controls.Add(NameLabel(name));
+            keyButton = new MyGuiControlButton(new Vector2(RowLeft + NameWidth + Gap, 0f), MyGuiControlButtonStyleEnum.Rectangular,
+                new Vector2(SliderWidth, RowHeight * 0.8f), text: new StringBuilder(KeyName(Settings.SwitchKey)), textScale: 0.7f,
+                originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER,
+                onButtonClick: b => { waitingForKey = true; b.Text = "..."; });
+            row.Controls.Add(keyButton);
+            return row;
+        }
+
+        private MyGuiControlButton keyButton;
+        private bool waitingForKey;
+        private static readonly MyKeys[] Keys = (MyKeys[])Enum.GetValues(typeof(MyKeys));
+
+        private static string KeyName(MyKeys key) => key == MyKeys.None ? "-" : MyInput.Static.GetKeyName(key);
+
+        public override void HandleInput(bool receivedFocusInThisUpdate)
+        {
+            if (!waitingForKey)
+            {
+                base.HandleInput(receivedFocusInThisUpdate);
+                return;
+            }
+            var input = MyInput.Static;
+            foreach (var key in Keys)
+            {
+                if (key == MyKeys.None || IsMouseOrModifier(key) || !input.IsNewKeyPressed(key))
+                    continue;
+                if (key != MyKeys.Escape)
+                    Settings.SwitchKey = key;
+                waitingForKey = false;
+                keyButton.Text = KeyName(Settings.SwitchKey);
+                return;
+            }
+        }
+
+        private static bool IsMouseOrModifier(MyKeys key)
+        {
+            switch (key)
+            {
+                case MyKeys.LeftButton: case MyKeys.RightButton: case MyKeys.MiddleButton: case MyKeys.ExtraButton1: case MyKeys.ExtraButton2:
+                case MyKeys.Shift: case MyKeys.LeftShift: case MyKeys.RightShift:
+                case MyKeys.Control: case MyKeys.LeftControl: case MyKeys.RightControl:
+                case MyKeys.Alt: case MyKeys.LeftAlt: case MyKeys.RightAlt:
+                case MyKeys.LeftWindows: case MyKeys.RightWindows:
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private static MyGuiControlParent Row(string name, float gameValue, Func<float> get, Action<float> set)

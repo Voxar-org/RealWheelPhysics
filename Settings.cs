@@ -4,11 +4,12 @@ using System.Globalization;
 using System.IO;
 using System.Security;
 using VRage.FileSystem;
+using VRage.Input;
 
 namespace WheelFriction
 {
     // The tuning a player can change in the settings window, kept in WheelFriction.cfg in the game's user data: whether
-    // wheels are the plugin's or the game's own (Enabled, switched through WheelMode), and the friction of voxel
+    // wheels are the plugin's or the game's own (Enabled, switched through WheelMode) and the key that switches it, and the friction of voxel
     // materials and blocks under a wheel. Contact callbacks read it from Havok's threads, so a change swaps the whole
     // table instead of writing into it.
     internal static class Settings
@@ -17,7 +18,12 @@ namespace WheelFriction
         // lie within 0.15-1.0
         internal const float MinFriction = 0f, MaxFriction = 1.5f;
 
-        private const string BlocksKey = "#blocks", EnabledKey = "#enabled";
+        private const string BlocksKey = "#blocks", EnabledKey = "#enabled", SwitchKeyKey = "#switchkey";
+
+        // the key that switches Enabled, pressed without Shift, Ctrl or Alt. The one right of L (' or Ä): no game control
+        // and no Rich HUD bind has it (Rich HUD Master: F1, F2); every letter is a game control
+        internal const MyKeys DefaultSwitchKey = MyKeys.OemQuotes;
+        internal static MyKeys SwitchKey = DefaultSwitchKey;
 
         // false: every patch leaves wheels to the game
         internal static volatile bool Enabled = true;
@@ -69,6 +75,14 @@ namespace WheelFriction
                         Enabled = text != "0";
                         continue;
                     }
+                    if (key == SwitchKeyKey)
+                    {
+                        if (Enum.TryParse(text, out MyKeys switchKey))
+                            SwitchKey = switchKey;
+                        continue;
+                    }
+                    if (key.StartsWith("#", StringComparison.Ordinal) && key != BlocksKey)
+                        continue; // a setting this version does not have (#antispin moved to each wheel's terminal)
                     if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
                     {
                         if (key == BlocksKey)
@@ -104,6 +118,7 @@ namespace WheelFriction
             var lines = new List<string>
             {
                 EnabledKey + "=" + (Enabled ? "1" : "0"),
+                SwitchKeyKey + "=" + SwitchKey,
                 BlocksKey + "=" + BlockFriction.ToString(CultureInfo.InvariantCulture),
             };
             foreach (var pair in materials)

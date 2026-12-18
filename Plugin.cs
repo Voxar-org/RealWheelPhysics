@@ -50,12 +50,12 @@ namespace WheelFriction
             chatHooked = true;
         }
 
-        // F2 alone, in the game itself (not in a menu or the chat): every letter is a game control (F is Use, which
-        // leaves the cockpit), and the game uses F2 only with Shift, Ctrl or Alt
+        // the switch key alone (Settings.SwitchKey), in the game itself, not in a menu or the chat: the game uses
+        // Shift, Ctrl and Alt with keys of its own
         private static bool SwitchKeyPressed()
         {
             var input = MyInput.Static;
-            return input != null && input.IsNewKeyPressed(MyKeys.F2)
+            return input != null && Settings.SwitchKey != MyKeys.None && input.IsNewKeyPressed(Settings.SwitchKey)
                 && !input.IsAnyShiftKeyPressed() && !input.IsAnyCtrlKeyPressed() && !input.IsAnyAltKeyPressed()
                 && MyScreenManager.GetScreenWithFocus() is MyGuiScreenGamePlay;
         }
