@@ -27,9 +27,9 @@ namespace WheelFrictionTests
 
         // drive: the angular drive impulse a frame; Mode.Push turns it into the tyre's push (Traction)
         private Run Roll(Mode mode, float drive, bool mesh = false, float slopeDeg = 0f, bool braked = false,
-            bool callbackLimit = false, ushort callbackDelay = Traction.CallbackDelay)
+            bool callbackLimit = false, ushort callbackDelay = Traction.CallbackDelay, bool multithreaded = false)
         {
-            var world = Havok.CreateWorld();
+            var world = Havok.CreateWorld(multithreaded: multithreaded);
             float slope = MathHelper.ToRadians(slopeDeg); // gravity tilted back against the drive
             world.Gravity = -Havok.Gravity * ((float)Math.Cos(slope) * Up + (float)Math.Sin(slope) * Rolling);
             var ground = new HkRigidBody(new HkRigidBodyCinfo
@@ -91,7 +91,7 @@ namespace WheelFrictionTests
             for (int i = 0; i < 60; i++) // settle
             {
                 frame++;
-                Havok.StepWorld(world, false);
+                Havok.StepWorld(world, multithreaded);
             }
 
             var run = new Run();
@@ -111,7 +111,7 @@ namespace WheelFrictionTests
                 }
                 else if (drive != 0f)
                     wheel.ApplyAngularImpulse(Axle * drive);
-                Havok.StepWorld(world, false);
+                Havok.StepWorld(world, multithreaded);
 
                 // slip: the speed of the tyre's lowest point over the ground, along the rolling direction
                 float slip = Vector3.Dot(wheel.GetVelocityAtPoint(wheel.CenterOfMassWorld - Up * WheelRadius), Rolling);
@@ -197,6 +197,15 @@ namespace WheelFrictionTests
         public void PushAcceleratesAtTheFriction(bool mesh)
         {
             var run = Roll(Mode.Push, GameDrive, mesh);
+            Assert.InRange(run.Acceleration, 0.97f * FrictionLimit, 1.03f * FrictionLimit);
+            Assert.True(run.MeanSlip < 0.15f, $"mean slip {run.MeanSlip}");
+        }
+
+        // The same in Havok stepped as the game steps it, on worker threads (contact callbacks come from them)
+        [Fact]
+        public void PushAcceleratesAtTheFrictionMultithreaded()
+        {
+            var run = Roll(Mode.Push, GameDrive, mesh: true, multithreaded: true);
             Assert.InRange(run.Acceleration, 0.97f * FrictionLimit, 1.03f * FrictionLimit);
             Assert.True(run.MeanSlip < 0.15f, $"mean slip {run.MeanSlip}");
         }
