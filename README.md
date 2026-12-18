@@ -56,14 +56,15 @@ reaches the server in multiplayer.
 - Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
   the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; there,
   where the tyre is not, every contact that does not push the wheel the way its suspension gives is switched off: rocks,
-  walls and blocks beside it, a character standing on it. Ground rising toward the side still holds it up. (A character
+  walls and blocks beside it, a character standing on it. A grid rising toward the side still holds it up; terrain there passes (see below). (A character
   already standing still on it stays: its own support check falls back to a shape query that sees the sphere; it falls
   through once it moves.)
 - The tyre's body: a sphere cannot fill a tyre (near its faces the rim lies outside it), and a flat side pressed
   against the wheel meets the sphere at its pole, past the tyre's face, where its contacts are switched off. Each wheel
   also gets a cylinder across the tyre's width, 2 cm smaller than the sphere so it stays off flat ground. It takes
-  everything that does not carry the wheel (grids, rocks, characters beside or on the tyre); its contacts that carry
-  the wheel are switched off, so ground stays the sphere's. A contact's shape key names the shape it touched. A sphere and
+  everything that does not carry the wheel (grids, floating objects, characters beside or on the tyre); its contacts
+  that carry the wheel are switched off. Terrain meets the wheel only under the tyre's width: it passes the body and the
+  sphere's sides. A contact's shape key names the shape it touched. A sphere and
   not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a
   rover on cylinders bobs.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an

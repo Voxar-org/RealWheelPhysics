@@ -119,7 +119,7 @@ namespace RealWheelPhysics
             // the sphere carries the wheel; the tyre's body takes everything else (WheelShape)
             bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
                 && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
-            if (SwitchedOff(wheel, grid, ref value, onBody))
+            if (SwitchedOff(wheel, grid, other, ref value, onBody))
             {
                 var point = value.ContactProperties;
                 point.IsDisabled = true; // as MyCharacter switches off a ladder's contacts
@@ -146,11 +146,14 @@ namespace RealWheelPhysics
             return runGame;
         }
 
-        // whether this contact is not the shape's to take (WheelShape): on the tyre's body, one that carries the wheel (the
-        // sphere's); on the sphere, one past the tyre's faces that does not (something beside or on the wheel where the
-        // tyre is not, the body's)
-        private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value, bool onBody)
+        // whether this contact is not the shape's to take (WheelShape): on the tyre's body, terrain and one that carries the
+        // wheel (the sphere's); on the sphere past the tyre's faces, terrain and one that does not carry it (something
+        // beside or on the wheel where the tyre is not, the body's). Terrain meets the wheel only under the tyre.
+        private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, MyEntity other, ref HkContactPointEvent value, bool onBody)
         {
+            bool terrain = other is MyVoxelBase;
+            if (onBody && terrain)
+                return true;
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
             if (tyre == null)
                 return false;
@@ -164,6 +167,8 @@ namespace RealWheelPhysics
             float along = (float)Vector3D.Dot(point - model.Translation, model.Up);
             if (!onBody && along >= tyre.AxleMin && along <= tyre.AxleMax)
                 return false; // the sphere under the tyre takes everything
+            if (!onBody && terrain)
+                return true; // terrain passes the sphere's sides
             Vector3D centre = model.Translation + model.Up * WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax);
             // the suspension moves the wheel along its block's Forward, toward the vehicle: the wheel hangs at the
             // suspension's dummy + Forward x Height, Height negative (MyMotorSuspension.FillConstraintData)
