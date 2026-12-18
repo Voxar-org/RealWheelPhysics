@@ -17,7 +17,7 @@
 
 - Friction is rubber times the ground: ice 0.15, rock 1.0, instead of the game's up to 35 times that.
 - The drive pushes as hard as each tyre grips. Anti-spin can be switched off per wheel in its suspension's terminal.
-- Wheels collide as spheres the size of their tyres, at the tyres' real track width.
+- Wheels collide at their tyres' centres, so rovers have the track width they look like they have.
 - Dust comes from under the tyres instead of behind them, sized to the tyre.
 
 Settings: type /realwheelphysics in chat, or use Pulsar's settings button. There you set the friction of each voxel material and of blocks, the dust size, and the key that switches between this plugin's wheels and the game's own, to compare. The key is the one right of L by default.

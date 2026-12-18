@@ -10,7 +10,6 @@ using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.Entities;
 using Sandbox.Game.World;
-using Sandbox.Game;
 using Sandbox;
 using VRage.Game.Entity;
 
@@ -161,36 +160,33 @@ namespace RealWheelPhysics
 
         private static void Prefix(MySlimBlock block, ref HkShape[] shapes)
         {
-            if (!Settings.Enabled || !(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1 || !IsSphere(shapes[0]))
+            if (!Settings.Enabled || !(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1)
+                return;
+            float radius = SphereRadius(shapes[0]);
+            if (float.IsNaN(radius))
                 return;
             string model = block.BlockDefinition.Model;
             HkShape[] tyre;
             lock (Shapes)
             {
                 if (!Shapes.TryGetValue(model, out tyre))
-                    Shapes[model] = tyre = Fit(TyreModel.Of(model));
+                    Shapes[model] = tyre = Fit(TyreModel.Of(model), radius);
             }
             if (tyre != null)
                 shapes = tyre;
         }
 
-        private static bool IsSphere(HkShape shape)
+        // the radius of the model's sphere (alone or moved), NaN for any other shape
+        private static float SphereRadius(HkShape shape)
         {
-            if (shape.ShapeType == HkShapeType.Sphere)
-                return true;
-            return shape.ShapeType == HkShapeType.ConvexTranslate && ((HkShape)((HkConvexTranslateShape)shape).ChildShape).ShapeType == HkShapeType.Sphere;
+            if (shape.ShapeType == HkShapeType.ConvexTranslate)
+                shape = ((HkConvexTranslateShape)shape).ChildShape;
+            return shape.ShapeType == HkShapeType.Sphere ? ((HkSphereShape)shape).Radius : float.NaN;
         }
 
-        // null keeps the model's own collision
-        private static HkShape[] Fit(TyreModel tyre)
-        {
-            if (tyre == null)
-                return null;
-            // voxel ground collides PhysicsConvexRadius (5 cm) above the surface drawn (MyVoxelPhysicsBody builds it from the
-            // rendered vertices with that convex radius): the tyre that small, it touches the ground it is drawn on
-            float onVoxels = tyre.Radius - MyPerGameSettings.PhysicsConvexRadius;
-            return onVoxels > 0f ? new[] { WheelShape.TyreSphere(onVoxels, tyre.AxleMin, tyre.AxleMax) } : null;
-        }
+        // the game's sphere at the tyre's centre; null keeps the model's own collision
+        private static HkShape[] Fit(TyreModel tyre, float radius) =>
+            tyre == null ? null : new[] { WheelShape.TyreSphere(radius, tyre.AxleMin, tyre.AxleMax) };
     }
 
     // The game sets a grid's contact callback limit again when its body is made, its shape rebuilt or it turns static or

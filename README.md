@@ -8,8 +8,9 @@ rock slopes or spin their wheels on the spot.
   manages about 1. A rover sliding sideways in a turn then stops dead on one tyre, pivots over it and is thrown into the
   air. Here the same setting ends at 1.0, so ice (0.15) is slippery and rock (1.0) is not.
 - **The drive pushes as hard as each tyre grips.** Anti-spin can be switched off per wheel in its suspension's terminal.
-- **Wheels collide as spheres the size of their tyres**, at the tyres' real track width. The game's are smaller and sit
-  inboard, so rovers sit low, tip easily and their wheels turn faster than the ground.
+- **Wheels collide at their tyres' centres.** The game's collision spheres sit inboard of the tyres, so a rover's track
+  is narrower than its tyres and it tips easily. Here they keep the game's size and move to the tyres' real track
+  width.
 
 ## Install
 
@@ -52,10 +53,10 @@ reaches the server in multiplayer.
   gets the game's drive, but never turns faster than 0.5 m/s over its ground speed. Wheels report their contacts every
   4 frames for this; the game's own contact handling (dust, trails, sounds) still gets only its 2 callbacks per
   contact point.
-- Tyre-sized wheels: each suspension wheel that collides as a sphere gets one fitted to its tyre, read from the model's
-  vertices: the tyre's radius less 5 cm (voxel ground collides 5 cm above the surface drawn), at the tyre's centre. A
-  sphere and not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution
-  bounces each one, so a rover on cylinders bobs.
+- Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
+  the axle to the middle of its tyre, read from the model's vertices. A sphere and not a cylinder: Havok rolls a
+  cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a rover on cylinders
+  bobs.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an
   earlier physics step, so it trails behind the wheel by the distance driven in between. Here it is moved every frame to
   the drawn tyre's contact patch: the tyre's centre less its radius along the ground's normal.
@@ -102,12 +103,12 @@ dotnet test Tests/HavokTests -c Release
 - On unwelded triangle ground a wheel held upright spins at a drive it holds on flat ground, and moves nothing.
 - Through the plugin a Wallaroo wheel accelerates at friction × g on flat and triangle ground without slipping (also on
   ice, also multithreaded, also with contacts the game had silenced), and climbs 20° at g (µ cos 20° − sin 20°).
-- The tyre-sized sphere pushes the same and slides sideways over unwelded triangle edges at 15 and 30 m/s without
-  being lifted.
+- The game's sphere at the tyre's centre pushes the same and slides sideways over unwelded triangle edges at 15 and
+  30 m/s without being lifted.
 - A whole Wallaroo (its measured masses, inertias, suspension, restitution and wheel response modifier) bobs on
-  cylinders and rolls flat on spheres. Driven on tyre-sized spheres over triangles it stays down on ice; on rock it
-  drifts off its line from about 25 m/s with nobody steering (the game's sphere from about 36 m/s). That test fails,
-  cause not found.
+  cylinders and rolls flat on spheres. Driven on spheres at its tyres' centres over triangles it stays down on ice; on
+  rock it drifts off its line at speed with nobody steering and a wheel lifts a few centimetres. That test fails, cause
+  not found.
 - A braked tyre keeps its grip on 20°.
 - The list that brings wheels to a switched mode a few at a time.
 

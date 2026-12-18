@@ -33,8 +33,8 @@ namespace RealWheelPhysicsTests
 
         private sealed class Result { public float MaxChassisUp, MaxChassisRise, MaxWheelRise, Speed; }
 
-        // the game's sphere; the tyre-sized sphere at the tyre's centre (WheelShape); a doughnut fitted to the tyre
-        public enum Tyre { GameSphere, TyreSphere, Doughnut }
+        // the game's sphere; the game's sphere at the tyre's centre (WheelShape); a doughnut fitted to the tyre
+        public enum Tyre { GameSphere, CentredSphere, Doughnut }
 
         private Result Run(Tyre shape, float friction, bool drive, int seconds, int groundKind, float tow = 0f, int segments = 32, float restitution = 0.5f)
         {
@@ -52,7 +52,7 @@ namespace RealWheelPhysicsTests
 
             // the chassis: a box well above the wheels for a shape, the measured mass, inertia and centre of mass
             var chassisShape = new HkConvexTranslateShape(new HkBoxShape(new Vector3(1.2f, 0.4f, 3f)), new Vector3(0f, 2.8f, 1.5f), HkReferencePolicy.TakeOwnership);
-            float rideHeight = (shape == Tyre.GameSphere ? SphereRadius : TyreRadius) + 0.4f;                // wheel centre over the ground, settled below
+            float rideHeight = (shape == Tyre.Doughnut ? TyreRadius : SphereRadius) + 0.4f;                // wheel centre over the ground, settled below
             Vector3 origin = new Vector3(0f, rideHeight - PivotY + 0.3f, 0f);                // grid origin: pivots 0.3 above the wheel centres
             var chassisInfo = new HkRigidBodyCinfo
             {
@@ -83,7 +83,7 @@ namespace RealWheelPhysicsTests
                     Vector3 pivotB = new Vector3(side * PivotX, PivotY, z);
                     Vector3 wheelOrigin = origin + pivotB - Vector3.Transform(WheelPivot, rotation) - new Vector3(0f, 0.3f, 0f);
                     float tyreCentre = (TyreAxleMin + TyreAxleMax) * 0.5f, halfWidth = (TyreAxleMax - TyreAxleMin) * 0.5f;
-                    HkShape tyre = shape == Tyre.TyreSphere ? WheelShape.TyreSphere(TyreRadius, TyreAxleMin, TyreAxleMax)
+                    HkShape tyre = shape == Tyre.CentredSphere ? WheelShape.TyreSphere(SphereRadius, TyreAxleMin, TyreAxleMax)
                         : shape == Tyre.Doughnut ? (HkShape)new HkCylinderShape(new Vector3(0f, tyreCentre - 0.001f, 0f), new Vector3(0f, tyreCentre + 0.001f, 0f), TyreRadius - halfWidth, halfWidth)
                         : new HkSphereShape(SphereRadius);
                     var placed = new HkConvexTranslateShape((HkConvexShape)tyre, WheelCom, HkReferencePolicy.TakeOwnership);
@@ -255,26 +255,26 @@ namespace RealWheelPhysicsTests
             Assert.True(dead < 0.5f * bouncy, $"restitution 0: {dead}, 0.5: {bouncy}");
         }
 
-        // Spheres roll flat, the game's and the tyre-sized one, on flat ground and on unwelded triangles
+        // Spheres roll flat, the game's and the tyre-centred one, on flat ground and on unwelded triangles
         [Theory]
         [InlineData(Tyre.GameSphere, 2)]
-        [InlineData(Tyre.TyreSphere, 2)]
+        [InlineData(Tyre.CentredSphere, 2)]
         [InlineData(Tyre.GameSphere, 0)]
-        [InlineData(Tyre.TyreSphere, 0)]
+        [InlineData(Tyre.CentredSphere, 0)]
         public void SpheresRollFlat(Tyre shape, int ground)
         {
             var r = Run(shape, 0.97f, drive: false, seconds: 8, groundKind: ground, tow: 4f);
             Assert.True(r.MaxChassisRise < 0.01f && r.MaxWheelRise < 0.02f, $"chassis {r.MaxChassisRise}, wheel {r.MaxWheelRise}");
         }
 
-        // Driven by the plugin on tyre-sized spheres over unwelded triangles it stays down, on rock and on ice, and gains
+        // Driven by the plugin on spheres at the tyres' centres over unwelded triangles it stays down, on rock and on ice, and gains
         // speed at what the ice allows
         [Theory]
         [InlineData(0.97f)]
         [InlineData(0.146f)]
-        public void TyreSphereRoverDrivesFlat(float friction)
+        public void CentredSphereRoverDrivesFlat(float friction)
         {
-            var r = Run(Tyre.TyreSphere, friction, drive: true, seconds: 5, groundKind: 0);
+            var r = Run(Tyre.CentredSphere, friction, drive: true, seconds: 5, groundKind: 0);
             Assert.True(r.MaxChassisRise < 0.02f && r.MaxWheelRise < 0.03f, $"chassis {r.MaxChassisRise}, wheel {r.MaxWheelRise}");
             if (friction < 0.5f)
                 Assert.InRange(r.Speed, 0.8f * friction * Havok.Gravity * 5f, 1.1f * friction * Havok.Gravity * 5f);
