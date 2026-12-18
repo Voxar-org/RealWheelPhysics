@@ -5,17 +5,15 @@ using Xunit.Abstractions;
 
 namespace RealWheelPhysicsTests
 {
-    // When a new contact point first calls back, for a body with a callback delay: a point switched off in its callback
-    // pushes until then.
+    // A new contact point calls back on its first frame whatever the body's callback delay (the plugin gives wheels 4,
+    // Traction.CallbackDelay): a point switched off in its callback (Patches) never pushes.
     public class CallbackTimingTests
     {
         private readonly ITestOutputHelper output;
         public CallbackTimingTests(ITestOutputHelper output) { this.output = output; Havok.Start(); }
 
-        [Theory]
-        [InlineData((ushort)0)]
-        [InlineData((ushort)4)]
-        public void NewPointsFirstCallback(ushort delay)
+        // the frame of a falling ball's first contact callback
+        private static int FirstCallback(ushort delay)
         {
             var world = Havok.CreateWorld();
             world.AddRigidBody(new HkRigidBody(new HkRigidBodyCinfo { Shape = new HkBoxShape(new Vector3(5f, 0.5f, 5f)), MotionType = HkMotionType.Fixed, Position = new Vector3(0f, -0.5f, 0f) }));
@@ -26,21 +24,24 @@ namespace RealWheelPhysicsTests
             world.AddRigidBody(ball);
             ball.ContactPointCallbackEnabled = true;
             ball.CallbackLimit = 0;
-            int frame = 0, firstCallback = -1, firstTouch = -1;
+            int frame = 0, first = -1;
             ball.ContactPointCallback += (ref HkContactPointEvent e) =>
             {
-                if (firstCallback < 0)
-                    firstCallback = frame;
+                if (first < 0)
+                    first = frame;
             };
-            ball.ContactSoundCallbackEnabled = true;
-            for (frame = 0; frame < 120 && firstCallback < 0; frame++)
-            {
+            for (frame = 0; frame < 120 && first < 0; frame++)
                 Havok.StepWorld(world, false);
-                if (firstTouch < 0 && ball.Position.Y < 0.5f + 0.06f)
-                    firstTouch = frame;
-            }
-            output.WriteLine($"delay {delay}: touch about frame {firstTouch}, first callback frame {firstCallback}");
-            Assert.True(firstCallback >= 0);
+            return first;
+        }
+
+        [Fact]
+        public void NewPointCallsBackAtOnce()
+        {
+            int immediate = FirstCallback(0), delayed = FirstCallback(4);
+            output.WriteLine($"first callback: delay 0 frame {immediate}, delay 4 frame {delayed}");
+            Assert.True(immediate >= 0);
+            Assert.Equal(immediate, delayed);
         }
     }
 }
