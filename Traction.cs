@@ -7,8 +7,8 @@ namespace WheelFriction
     // The tyre's push on the ground, shared by the plugin and the Havok tests.
     //
     // Havok's tyre friction breaks on voxel ground. The game builds voxel ground as triangle meshes without welding
-    // (MyVoxelPhysicsBody.CreateShape: HkWeldingType.None), and a wheel (the game's wheels collide as spheres) rolling
-    // from triangle to triangle slips at about 70 % of the push it holds on flat ground (TractionTests). So the push
+    // (MyVoxelPhysicsBody.CreateShape: HkWeldingType.None), and a wheel held upright by its suspension spins on it at a
+    // drive that flat ground carries whole, and moves nothing (TractionTests). So the push
     // is applied here instead: the drive turned into force at the tyre's radius, at most what the tyre's ground
     // contacts hold (friction x normal impulse of the last solve), as a linear impulse at the wheel's centre. A drive
     // torque D and the ground's answer D / r at the contact point add up to exactly that: a push of D / r and no turn.
@@ -290,8 +290,7 @@ namespace WheelFriction
                 // Havok's own friction along rolling in the step since the last push: a force F at the contact point
                 // turns the wheel by -F * r about its axle (the axle turns freely, and the game lifts the axle friction
                 // while it drives), so F = -I * (spin change) / r. The ground gives the drive's push, at most friction x
-                // load, in all; Havok's share comes off this push (on unwelded triangle ground it pushes on its own,
-                // TractionTests).
+                // load, in all; Havok's share comes off this push.
                 float havokFriction = grip.SpinFrame + 1 == frame ? -axleInertia * (spin - grip.SpinAfter) / radius : 0f;
                 float ground = System.Math.Min(driveLength / radius, available);
                 push = System.Math.Max(0f, System.Math.Min(ground - havokFriction, 2f * available));

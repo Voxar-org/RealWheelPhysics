@@ -15,21 +15,22 @@ namespace WheelFrictionTests
         public TractionTests(ITestOutputHelper output) { this.output = output; Havok.Start(); }
 
         private const float WheelRadius = 0.67f;
-        private const float BlockRadius = 0.75f;          // the plugin's radius until a contact measures it: 3 small blocks
+        private const float BlockRadius = 0.75f;
+        private const float TyreRadius = 0.7602f, TyreAxleMin = -0.159f, TyreAxleMax = 0.497f;          // the plugin's radius until a contact measures it: 3 small blocks
         private const float Load = 3900f;                // a quarter of the 15.9 t Wallaroo
         private const float GameDrive = 1920f * 0.62f;   // PropulsionForce x the Power slider, a frame
         private static readonly Vector3 Axle = Vector3.UnitX;
         private static readonly Vector3 Up = Vector3.UnitY;
         private static readonly Vector3 Rolling = Vector3.Cross(Axle, Up); // where the drive moves the wheel
 
-        private sealed class Run { public float Acceleration, MeanSlip, LoadRatio; public int Callbacks; }
+        private sealed class Run { public float Acceleration, MeanSlip, LoadRatio, MaxUp; public int Callbacks; }
 
         // Drive: the game's drive left to Havok; Plugin: through Traction.Drive, as the plugin applies it
         private enum Mode { Drive, Plugin }
 
         // drive: the angular drive impulse a frame
         private Run Roll(Mode mode, float drive, bool mesh = false, float slopeDeg = 0f, bool braked = false,
-            bool callbackLimit = false, ushort callbackDelay = Traction.CallbackDelay, bool multithreaded = false, float friction = 1f)
+            bool callbackLimit = false, ushort callbackDelay = Traction.CallbackDelay, bool multithreaded = false, float friction = 1f, bool doughnut = false, float slide = 0f)
         {
             var world = Havok.CreateWorld(multithreaded: multithreaded);
             float slope = MathHelper.ToRadians(slopeDeg); // gravity tilted back against the drive
@@ -42,13 +43,18 @@ namespace WheelFrictionTests
                 Friction = friction, // the bodies carry it too: a tyre whose contacts never call back gets Havok's mix
             });
             world.AddRigidBody(ground);
-            var shape = new HkSphereShape(WheelRadius);
+            // the Wallaroo's tyre, read from its model: radius 0.7602, -0.159 to +0.497 along the axle (model Y)
+            HkShape shape = doughnut ? WheelShape.Doughnut(TyreRadius, TyreAxleMin, TyreAxleMax) : (HkShape)new HkSphereShape(WheelRadius);
             var info = new HkRigidBodyCinfo
             {
                 Shape = shape,
-                MotionType = HkMotionType.Dynamic,
+                // a separate inertia per axis (a lone sphere gets one value for all, Sphere_Inertia); a game wheel is a
+                // grid whose inertia comes from its blocks' masses
+                MotionType = HkMotionType.Box_Inertia,
                 QualityType = HkCollidableQualityType.Moving,
-                Position = new Vector3(0f, WheelRadius + 0.05f, 0f),
+                Position = new Vector3(0f, (doughnut ? TyreRadius : WheelRadius) + 0.05f, 0f),
+                // the game's wheel turns about its body's own up axis (model Y); turned here so that axis lies along X
+                Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathHelper.PiOver2),
                 Friction = friction,
                 Restitution = 0f,
                 LinearDamping = 0f,
@@ -62,7 +68,15 @@ namespace WheelFrictionTests
                 wheel.CallbackLimit = 2; // MyWheel.OnAddedToScene
             if (braked)
                 wheel.AngularDamping = 1920f; // MyMotorSuspension.UpdateBrake: the wheel's PropulsionForce
+            // the suspension holds the wheel upright: it turns only about its axle (its own Y). Almost no inverse inertia
+            // about the other axes lets the solver know it cannot tip (HavokFrictionTests.AddUprightWheel); a free disc
+            // sliding along its axle would trip over its rim.
+            var upright = Matrix.Identity * 1e-9f;
+            upright.M22 = wheel.InverseInertiaTensor.M22;
+            upright.M44 = 1f;
+            wheel.InverseInertiaTensor = upright;
             float inertia = Traction.AxleInertia(wheel, Axle);
+            output.WriteLine($"axle inertia {inertia:F0}");
 
             // as the plugin: rubber x rock on every point (doubled while braking, MyMotorSuspension.PropagateFriction),
             // and the readings for the push
@@ -97,6 +111,8 @@ namespace WheelFrictionTests
             }
 
             var run = new Run();
+            if (slide != 0f)
+                wheel.LinearVelocity = Axle * slide; // sliding sideways, along its axle, over the ground
             const int frames = 120, start = 30;
             float speedAtStart = 0f, slipSum = 0f, loadSum = 0f;
             int loadCount = 0;
@@ -110,7 +126,9 @@ namespace WheelFrictionTests
                 Havok.StepWorld(world, multithreaded);
 
                 // slip: the speed of the tyre's lowest point over the ground, along the rolling direction
-                float slip = Vector3.Dot(wheel.GetVelocityAtPoint(wheel.CenterOfMassWorld - Up * WheelRadius), Rolling);
+                float slip = Vector3.Dot(wheel.GetVelocityAtPoint(wheel.CenterOfMassWorld - Up * (doughnut ? TyreRadius : WheelRadius)), Rolling);
+                float upSpeed = Vector3.Dot(wheel.LinearVelocity, Up);
+                if (upSpeed > run.MaxUp) run.MaxUp = upSpeed;
                 float speed = Vector3.Dot(wheel.LinearVelocity, Rolling);
                 if (n == start) speedAtStart = speed;
                 if (n > start) slipSum += Math.Abs(slip);
@@ -121,7 +139,7 @@ namespace WheelFrictionTests
             run.LoadRatio = loadCount == 0 ? 0f : loadSum / loadCount / (Load * Havok.Gravity * (float)Math.Cos(slope) * Havok.Step);
             run.Callbacks = callbacks;
             output.WriteLine($"grip normal {grip.Normal} radius {grip.Radius:F4}");
-            output.WriteLine($"{mode} {drive} {(mesh ? "mesh" : "box")} slope {slopeDeg}{(braked ? " braked" : "")}{(friction != 1f ? " friction " + friction : "")}{(callbackLimit ? " silent" : "")}: acceleration {run.Acceleration:F2} m/s2, mean slip {run.MeanSlip:F3} m/s, contact impulse / (load x step) {run.LoadRatio:F3}, callbacks {callbacks}");
+            output.WriteLine($"{mode} {drive} {(mesh ? "mesh" : "box")} slope {slopeDeg}{(braked ? " braked" : "")}{(friction != 1f ? " friction " + friction : "")}{(callbackLimit ? " silent" : "")}{(doughnut ? " doughnut" : "")}{(slide != 0f ? " slide " + slide : "")}: acceleration {run.Acceleration:F2} m/s2, mean slip {run.MeanSlip:F3} m/s, contact impulse / (load x step) {run.LoadRatio:F3}, callbacks {callbacks}, max upward speed {run.MaxUp:F2} m/s");
             return run;
         }
 
@@ -174,7 +192,8 @@ namespace WheelFrictionTests
             Assert.True(delayed * 3 <= every, $"{delayed} with the delay, {every} without");
         }
 
-        // The cause: on flat ground Havok's tyre holds a drive that on unwelded triangle ground spins it
+        // The cause: on flat ground Havok's tyre holds a drive that on unwelded triangle ground spins it (a wheel held
+        // upright, as the suspension holds it, then moves nothing at all)
         [Fact]
         public void UnweldedTriangleGroundLosesHavoksGrip()
         {
@@ -216,12 +235,6 @@ namespace WheelFrictionTests
             Assert.InRange(Roll(Mode.Plugin, drive).Acceleration, 0.98f * expected, 1.02f * expected);
         }
 
-        // Unwelded triangle edges push a rolling wheel on their own, plugin or not: the same drive accelerates it more
-        // than on flat ground (welded, the mesh gives the flat ground's figure: checked while writing this)
-        [Fact]
-        public void UnweldedTriangleEdgesPushOnTheirOwn() =>
-            Assert.True(Roll(Mode.Drive, 100f, mesh: true).Acceleration > 1.05f * Roll(Mode.Drive, 100f).Acceleration);
-
         // And climbs 20 degrees at g (friction x cos 20 - sin 20)
         [Theory]
         [InlineData(false)]
@@ -257,6 +270,24 @@ namespace WheelFrictionTests
             Assert.True(run.MeanSlip < Traction.SpinSlip + 0.1f, $"mean slip {run.MeanSlip}");
             Assert.True(run.Acceleration > 0.5f * friction * Havok.Gravity, $"acceleration {run.Acceleration}");
         }
+
+        // The doughnut fitted to the Wallaroo's tyre (WheelShape) pushes as the sphere does, on flat and triangle ground
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DoughnutPushesAtTheFriction(bool mesh)
+        {
+            var run = Roll(Mode.Plugin, GameDrive, mesh, doughnut: true);
+            Assert.InRange(run.Acceleration, 0.97f * FrictionLimit, 1.03f * FrictionLimit);
+            Assert.True(run.MeanSlip < 0.15f, $"mean slip {run.MeanSlip}");
+        }
+
+        // and slides sideways over unwelded triangle edges without being lifted
+        [Theory]
+        [InlineData(15f)]
+        [InlineData(30f)]
+        public void DoughnutSlidesOverTrianglesFlat(float speed) =>
+            Assert.True(Roll(Mode.Drive, 0f, mesh: true, doughnut: true, slide: speed).MaxUp < 0.1f);
 
         // A braked tyre (the game's brake: the wheel's angular damping, double friction) keeps its grip on 20 degrees
         [Theory]

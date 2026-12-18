@@ -1,16 +1,19 @@
-using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Threading;
+using System;
 using HarmonyLib;
 using Havok;
-using Sandbox;
 using Sandbox.Engine.Physics;
-using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.Entities;
 using Sandbox.Game.Utils;
 using Sandbox.Game.World;
+using Sandbox;
 using VRage.Game.Entity;
+using VRage.Game.Models;
 using VRage.Utils;
 using VRageMath;
 
@@ -157,6 +160,68 @@ namespace WheelFriction
         {
             if (type == MyMaterialPropertiesHelper.CollisionType.Start && materialType1 == Wheel && materialType2 == Ice)
                 __result = null;
+        }
+    }
+
+    // A suspension wheel collides as its model's sphere (or a sphere moved along the axle), smaller than its tyre and
+    // inboard of it (WheelShape). In the vehicle's physics shape it gets a doughnut fitted to the tyre instead: the tyre
+    // read from the model's vertices (the outermost ring about the axle, the model's Y). The model's own collision stays,
+    // for what the game checks with it (MyMotorSuspension: whether a new wheel fits).
+    [HarmonyPatch]
+    internal static class WheelDoughnutPatch
+    {
+        // the tyre: vertices at least this share of the outermost radius
+        private const float TyreShare = 0.9f;
+
+        private static readonly Dictionary<string, HkShape[]> Doughnuts = new Dictionary<string, HkShape[]>();
+
+        private static MethodBase TargetMethod() =>
+            AccessTools.Method(AccessTools.TypeByName("Sandbox.Game.Entities.Cube.MyCubeBlockCollector"), "AddShapesCustom");
+
+        private static void Prefix(MySlimBlock block, ref HkShape[] shapes)
+        {
+            if (!(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1 || !IsSphere(shapes[0]))
+                return;
+            string model = block.BlockDefinition.Model;
+            HkShape[] doughnut;
+            lock (Doughnuts)
+            {
+                if (!Doughnuts.TryGetValue(model, out doughnut))
+                    Doughnuts[model] = doughnut = Fit(model);
+            }
+            if (doughnut != null)
+                shapes = doughnut;
+        }
+
+        private static bool IsSphere(HkShape shape)
+        {
+            if (shape.ShapeType == HkShapeType.Sphere)
+                return true;
+            return shape.ShapeType == HkShapeType.ConvexTranslate && ((HkShape)((HkConvexTranslateShape)shape).ChildShape).ShapeType == HkShapeType.Sphere;
+        }
+
+        private static HkShape[] Fit(string modelAsset)
+        {
+            var model = MyModels.GetModelOnlyData(modelAsset);
+            int count = model?.GetVerticesCount() ?? 0;
+            if (count == 0)
+                return null; // the model's own collision stays
+            float radius = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                var v = model.GetVertex(i);
+                radius = Math.Max(radius, (float)Math.Sqrt(v.X * v.X + v.Z * v.Z));
+            }
+            float min = float.MaxValue, max = float.MinValue;
+            for (int i = 0; i < count; i++)
+            {
+                var v = model.GetVertex(i);
+                if ((float)Math.Sqrt(v.X * v.X + v.Z * v.Z) < TyreShare * radius)
+                    continue;
+                min = Math.Min(min, v.Y);
+                max = Math.Max(max, v.Y);
+            }
+            return radius > 0f && max > min ? new[] { WheelShape.Doughnut(radius, min, max) } : null;
         }
     }
 }

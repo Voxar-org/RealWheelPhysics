@@ -21,6 +21,7 @@
   <ItemGroup>
     <!-- the plugin's anti-spin arithmetic, exactly as the plugin compiles it -->
     <Compile Include="../Traction.cs" Link="Traction.cs" />
+    <Compile Include="../WheelShape.cs" Link="WheelShape.cs" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="WheelFrictionTests.GameBin64Attribute"><_Parameter1>$(GameBin64)</_Parameter1></AssemblyAttribute>
