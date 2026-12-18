@@ -8,7 +8,9 @@ using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
+using Sandbox.Game.Utils;
 using VRage.Game.Entity;
+using VRage.Utils;
 using VRageMath;
 
 namespace WheelFriction
@@ -138,6 +140,22 @@ namespace WheelFriction
                 return false;
             point.UserData = HkContactUserData.UInt((flags & ~GameCallbackMask) | ((count + 1) << (int)GameCallbackShift));
             return true;
+        }
+    }
+
+    // Wheels on ice raise no dust. The game gives the Wheel material WheelDust_Snow on Ice (MaterialProperties.sbc,
+    // contact type Start), the snow dust; bare ice has nothing loose to throw up. MyWheel.ContactPointCallback asks
+    // for that effect at each new contact, so a rover on ice smokes all the time.
+    [HarmonyPatch(typeof(MyMaterialPropertiesHelper), nameof(MyMaterialPropertiesHelper.GetCollisionEffect))]
+    internal static class IceDustPatch
+    {
+        private static readonly MyStringHash Wheel = MyStringHash.GetOrCompute("Wheel");
+        private static readonly MyStringHash Ice = MyStringHash.GetOrCompute("Ice");
+
+        private static void Postfix(MyStringId type, MyStringHash materialType1, MyStringHash materialType2, ref string __result)
+        {
+            if (type == MyMaterialPropertiesHelper.CollisionType.Start && materialType1 == Wheel && materialType2 == Ice)
+                __result = null;
         }
     }
 }

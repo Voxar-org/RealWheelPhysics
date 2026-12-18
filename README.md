@@ -12,6 +12,8 @@ The game turns the suspension's Friction setting into a wheel friction of 0.087 
 - Every contact point between a wheel on a suspension and voxels gets wheel friction times the voxel material's friction, also the ones the game never handles: slow ones, and the points beyond the two callbacks a wheel gets each step. The game leaves those at Havok's mix of the two bodies.
 - Traction: the game drives a wheel with a spin far stronger than a tyre grips and leaves the push to Havok's friction, which breaks on voxel ground. Voxel ground is a mesh of 1 m triangles without welding, and a wheel (the game's wheels collide as spheres) rolling from triangle to triangle loses grip and spins at about 70 % of the push it holds on flat ground. On the ground the plugin turns the drive into the tyre's push itself: the drive at the tyre's radius, at most what its ground contacts hold (friction × normal impulse of the last solve), less what Havok's own friction pushed in the last step, as an impulse at the wheel's centre, and turns the wheel to roll with the ground. In the air the game's drive stays. Wheels report their contacts every 4 frames for this (the game's limit of 2 callbacks per contact is lifted on wheels).
 
+- No dust on ice: the game throws up its snow dust (`WheelDust_Snow`) wherever a wheel touches ice.
+
 Wheels on grids, restitution, braking and the game's sideways help (`MyWheel.SteeringLogic`) are unchanged.
 
 ## Build and load
