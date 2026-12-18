@@ -8,15 +8,11 @@ using Havok;
 using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
-using Sandbox.Game;
 using Sandbox.Game.Entities;
-using Sandbox.Game.Utils;
 using Sandbox.Game.World;
+using Sandbox.Game;
 using Sandbox;
 using VRage.Game.Entity;
-using VRage.Game.Models;
-using VRage.Utils;
-using VRageMath;
 
 namespace RealWheelPhysics
 {
@@ -76,9 +72,6 @@ namespace RealWheelPhysics
         // friction or a block's (Settings: the player's values, else the game's for voxels and 1 for blocks).
         // MyWheel.ContactPointCallback gives a wheel on an armor block its friction x 0.07: on the game's 0-35 scale up
         // to 2.45, on rubber's 0-1 here 0.07, like ice; this replaces it.
-        // the material type the game gives its snow dust on ice (MaterialProperties.sbc: Wheel on Ice)
-        private static readonly MyStringHash Ice = MyStringHash.GetOrCompute("Ice");
-
         private static void Postfix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
             if (!Settings.Enabled)
@@ -94,13 +87,9 @@ namespace RealWheelPhysics
                 // rubber x ground; the ground material read at this callback's point: the points lie in one tyre patch
                 var material = new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial;
                 friction = wheel.Friction * (material == null ? 1f : Settings.MaterialFriction(material.Id.SubtypeName, material.Friction));
-                WheelMode.StateOf(wheel).OnIce = material != null && material.MaterialTypeNameHash == Ice;
             }
             else if (other is MyCubeGrid)
-            {
                 friction = wheel.Friction * Settings.BlockFriction;
-                WheelMode.StateOf(wheel).OnIce = false;
-            }
             else
                 return;
             // every point of the pair, after the game's own handling (it sets only this callback's point, the 0.07 on

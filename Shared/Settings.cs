@@ -18,12 +18,11 @@ namespace RealWheelPhysics
         // lie within 0.15-1.0
         internal const float MinFriction = 0f, MaxFriction = 1.5f;
 
-        private const string BlocksKey = "#blocks", EnabledKey = "#enabled", SwitchKeyKey = "#switchkey", IceDustKey = "#icedust";
+        private const string BlocksKey = "#blocks", EnabledKey = "#enabled", SwitchKeyKey = "#switchkey", DustKey = "#dust";
 
-        // the size of the dust a wheel throws up on ice, times the game's (the snow dust: MaterialProperties.sbc, Wheel on
-        // Ice); bare ice has nothing loose to throw up. A look, not physics: no game value to derive it from
-        internal const float DefaultIceDust = 0.3f;
-        internal static volatile float IceDust = DefaultIceDust;
+        // the size of the dust wheels throw up, times the game's. A look, not physics: no game value to derive it from
+        internal const float DefaultDust = 0.3f;
+        internal static volatile float Dust = DefaultDust;
 
         // the key that switches Enabled, pressed without Shift, Ctrl or Alt. The one right of L (' or Ä): no game control
         // and no Rich HUD bind has it (Rich HUD Master: F1, F2); every letter is a game control
@@ -58,7 +57,7 @@ namespace RealWheelPhysics
         {
             materials = new Dictionary<string, float>();
             BlockFriction = 1f;
-            IceDust = 1f;
+            Dust = 1f;
         }
 
         private static float Clamp(float value) => Math.Max(MinFriction, Math.Min(MaxFriction, value));
@@ -87,10 +86,10 @@ namespace RealWheelPhysics
                             SwitchKey = switchKey;
                         continue;
                     }
-                    if (key == IceDustKey)
+                    if (key == DustKey)
                     {
                         if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float dust))
-                            IceDust = Math.Max(0f, Math.Min(1f, dust));
+                            Dust = Math.Max(0f, Math.Min(1f, dust));
                         continue;
                     }
                     if (key.StartsWith("#", StringComparison.Ordinal) && key != BlocksKey)
@@ -132,7 +131,7 @@ namespace RealWheelPhysics
             {
                 EnabledKey + "=" + (Enabled ? "1" : "0"),
                 SwitchKeyKey + "=" + SwitchKey,
-                IceDustKey + "=" + IceDust.ToString(CultureInfo.InvariantCulture),
+                DustKey + "=" + Dust.ToString(CultureInfo.InvariantCulture),
                 BlocksKey + "=" + BlockFriction.ToString(CultureInfo.InvariantCulture),
             };
             foreach (var pair in materials)

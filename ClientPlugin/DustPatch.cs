@@ -7,7 +7,7 @@ using VRageMath;
 
 namespace RealWheelPhysics.Client
 {
-    // The dust a wheel throws up (MyRenderComponentWheel), at the tyre's contact patch and sized for the ground.
+    // The dust a wheel throws up (MyRenderComponentWheel), at the tyre's contact patch and at the player's size.
     //
     // The game keeps the dust at a fixed offset from the wheel's origin, taken from a contact point Havok reported a
     // physics step before the offset is taken (MyWheel.ContactPointCallback hands it on through MySandboxGame.Invoke):
@@ -15,8 +15,7 @@ namespace RealWheelPhysics.Client
     // every frame to where the drawn tyre meets the ground: the tyre's centre (TyreModel, along the axle) less its drawn
     // radius along the ground's normal.
     //
-    // On ice the game throws up its snow dust (MaterialProperties.sbc: Wheel on Ice), a cloud made for loose snow; it
-    // is scaled by Settings.IceDust there.
+    // Its size is the game's times Settings.Dust, on every ground.
     [HarmonyPatch(typeof(MyRenderComponentWheel))]
     internal static class DustPatch
     {
@@ -49,7 +48,7 @@ namespace RealWheelPhysics.Client
             if (effect == null || wheel == null)
                 return;
             if (rescale)
-                effect.UserScale = GameScale * (WheelMode.StateOf(wheel).OnIce ? Settings.IceDust : 1f);
+                effect.UserScale = GameScale * Settings.Dust;
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
             if (tyre == null)
                 return;

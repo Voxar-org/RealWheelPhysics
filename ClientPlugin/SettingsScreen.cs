@@ -13,7 +13,7 @@ using VRageMath;
 namespace RealWheelPhysics.Client
 {
     // The settings window: the game's own wheel physics instead of the plugin's and the key that switches it, the size
-    // of the dust on ice, friction on blocks and the friction of
+    // of the wheels' dust, friction on blocks and the friction of
     // every voxel material, each with the game's value beside it. Changes act at once; the window saves them when it
     // closes.
     internal sealed class SettingsScreen : MyGuiScreenBase
@@ -31,7 +31,7 @@ namespace RealWheelPhysics.Client
             Controls.Add(KeyRow("Switch key", top + 0.04f + RowHeight * 1.5f));
             float listTop = top + 0.04f + 2f * RowHeight + 0.01f, listHeight = Height - 0.24f - 2f * RowHeight - 0.01f;
             var list = new MyGuiControlList(new Vector2(0f, listTop + listHeight / 2f), new Vector2(Width - 0.06f, listHeight));
-            list.Controls.Add(Row("Dust on ice", 1f, 0f, 1f, () => Settings.IceDust, v => Settings.IceDust = v));
+            list.Controls.Add(Row("Dust size", 1f, 0f, 1f, () => Settings.Dust, v => Settings.Dust = v));
             list.Controls.Add(Row("Blocks", 1f, Settings.MinFriction, Settings.MaxFriction, () => Settings.BlockFriction, v => Settings.BlockFriction = v));
             var materials = MyDefinitionManager.Static.GetVoxelMaterialDefinitions()
                 .OrderBy(m => m.MaterialTypeName ?? "").ThenBy(m => m.Id.SubtypeName);

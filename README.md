@@ -26,7 +26,7 @@ Type `/realwheelphysics` in chat, or use Pulsar's settings button:
 - **Switch key**: the key that does the same in the game, pressed on its own (not in a menu or the chat). By default
   the key right of L (' on a US keyboard, Ä on a Swedish one), which neither the game nor Rich HUD uses. Click the
   button, then press a key; Escape keeps the old one.
-- **Dust on ice**: the size of the dust a wheel throws up on ice, times the game's (0 to 1).
+- **Dust size**: the size of the dust wheels throw up, times the game's (0 to 1).
 - **Blocks** and every **voxel material**: the friction a tyre gets on it, with the game's value beside it (0 to 1.5).
 
 Changes act at once and are saved to `Storage/RealWheelPhysics.cfg` in the game's user data when the window closes. A
@@ -58,8 +58,8 @@ reaches the server in multiplayer.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an
   earlier physics step, so it trails behind the wheel by the distance driven in between. Here it is moved every frame to
   the drawn tyre's contact patch: the tyre's centre less its radius along the ground's normal.
-- Less dust on ice: the game throws up its snow dust (`WheelDust_Snow`), a cloud made for loose snow, wherever a wheel
-  touches ice. There it is scaled by the Dust on ice setting (0.3 of the game's size unless changed).
+- Smaller dust: the wheels' dust is scaled by the Dust size setting, on every ground (0.3 of the game's size unless
+  changed).
 
 The game's restitution, braking and sideways help (`MyWheel.SteeringLogic`) are unchanged.
 
