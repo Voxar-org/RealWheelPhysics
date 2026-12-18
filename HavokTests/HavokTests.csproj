@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <IsPackable>false</IsPackable>
+    <GameBin64 Condition="'$(GameBin64)' == ''">D:/SteamLibrary/steamapps/common/SpaceEngineers/Bin64</GameBin64>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- the game's own Havok wrapper; the native Havok.dll is loaded from GameBin64 at run time -->
+    <Reference Include="HavokWrapper"><HintPath>$(GameBin64)/HavokWrapper.dll</HintPath></Reference>
+    <Reference Include="VRage.Library"><HintPath>$(GameBin64)/VRage.Library.dll</HintPath></Reference>
+    <Reference Include="VRage.Math"><HintPath>$(GameBin64)/VRage.Math.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="WheelFrictionTests.GameBin64Attribute"><_Parameter1>$(GameBin64)</_Parameter1></AssemblyAttribute>
+  </ItemGroup>
+</Project>

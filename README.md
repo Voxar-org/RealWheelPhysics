@@ -23,3 +23,15 @@ dotnet build -c Release -p:GameBin64="D:/SteamLibrary/steamapps/common/SpaceEngi
 In Pulsar, add `bin/Release/net48` as a development folder in the plugin sources menu, enable **WheelFriction** and restart the game. Pulsar supplies Harmony.
 
 In multiplayer the server and every client need it: both simulate the rovers.
+
+## Havok tests
+
+`HavokTests` runs the game's own Havok (`Havok.dll` through `HavokWrapper`, with the game's world settings) outside the game and measures how it applies friction:
+
+```powershell
+dotnet test HavokTests -c Release -p:GameBin64="D:/SteamLibrary/steamapps/common/SpaceEngineers/Bin64"
+```
+
+- A flat body slides with the friction set on its contact points (deceleration µ × g).
+- A wheel sliding along its axle gets 93 % of the friction set on its contact point.
+- The wheel response modifier every suspension puts on its wheel, and the wheel's callback limit of 2, do not change it.

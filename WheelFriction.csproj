@@ -6,6 +6,11 @@
     <GameBin64 Condition="'$(GameBin64)' == ''">D:/SteamLibrary/steamapps/common/SpaceEngineers/Bin64</GameBin64>
   </PropertyGroup>
   <ItemGroup>
+    <!-- the Havok unit tests are their own project -->
+    <Compile Remove="HavokTests/**" />
+    <None Remove="HavokTests/**" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Lib.Harmony" Version="2.4.2" PrivateAssets="all" />
     <Reference Include="VRage"><HintPath>$(GameBin64)/VRage.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="VRage.Library"><HintPath>$(GameBin64)/VRage.Library.dll</HintPath><Private>false</Private></Reference>
