@@ -7,6 +7,9 @@ using VRageMath;
 using Xunit;
 using Xunit.Abstractions;
 
+// One Havok, started once, used from one thread at a time
+[assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
+
 namespace WheelFrictionTests
 {
     [AttributeUsage(AttributeTargets.Assembly)]
@@ -29,12 +32,19 @@ namespace WheelFrictionTests
     internal static class Havok
     {
         private static bool started;
+        private static readonly object StartLock = new object();
 
         [DllImport("kernel32", SetLastError = true, CharSet = CharSet.Unicode)]
         private static extern bool SetDllDirectory(string path);
 
         // as MySandboxGame starts it: HkBaseSystem.Init(16 MB solver memory, log, no deep profiling, shape lock)
         public static void Start()
+        {
+            lock (StartLock)
+                StartOnce();
+        }
+
+        private static void StartOnce()
         {
             if (started)
                 return;
@@ -52,7 +62,7 @@ namespace WheelFrictionTests
         }
 
         // the game's world settings (MyPhysics.CreateWorldCInfo), single threaded
-        public static HkWorld CreateWorld()
+        public static HkWorld CreateWorld(int microsteps = 2)
         {
             var info = HkWorld.CInfo.Create();
             info.Gravity = new Vector3(0f, -Gravity, 0f);
@@ -68,7 +78,7 @@ namespace WheelFrictionTests
             info.FireCollisionCallbacks = true;
             info.ContactRestingVelocity = 3.40282E+38f; // MyPhysics.RestingVelocity: float.MaxValue, BallFriendlyPhysics is false
             info.ExpectedMinPsiDeltaTime = Step;
-            info.SolverMicrosteps = 2;
+            info.SolverMicrosteps = microsteps;
             info.MinDesiredIslandSize = 2u;
             var world = new HkWorld(ref info);
             world.MarkForWrite();

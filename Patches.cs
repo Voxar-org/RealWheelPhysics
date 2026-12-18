@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Threading;
 using HarmonyLib;
 using Havok;
+using Sandbox;
 using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
@@ -78,29 +79,35 @@ namespace WheelFriction
             if (wheel == null || !wheel.m_isSuspensionMounted)
                 return false;
             var other = value.GetOtherEntity(grid) as MyEntity;
-            if (!(other is MyVoxelBase))
+            bool voxel = other is MyVoxelBase;
+            if (!voxel && !(other is MyCubeGrid otherGrid && otherGrid.IsStatic))
                 return false;
 
-            // A wheel body gets at most CallbackLimit contact callbacks a step (MyWheel.OnAddedToScene sets 2), so the
-            // other contact points of the same wheel-ground pair would keep Havok's mix of the two bodies' frictions.
-            // Set every point of the pair from this callback, as MyGridPhysics.RigidBody_CollisionAddedCallbackClient
-            // walks them. The ground material is read at this callback's point: the points lie in one tyre patch.
-            var pair = value.Base;
-            int count = pair.NrContactPoints;
-            float friction = float.NaN;
             bool applied = false;
-            for (int i = 0; i < count; i++)
+            var pair = value.Base;
+            if (voxel)
             {
-                var point = pair.GetContactPointPropertiesAt(i);
-                uint flags = point.UserData.AsUint;
-                if ((flags & FrictionSetFlag) != 0)
-                    continue;
-                if (float.IsNaN(friction))
-                    friction = wheel.Friction * (new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial?.Friction ?? 1f);
-                point.Friction = friction;
-                point.UserData = HkContactUserData.UInt(flags | FrictionSetFlag);
-                applied = true;
+                // Rubber x ground on every point of the pair, from any of its callbacks: a pair can have more points
+                // than the wheel gets callbacks (CallbackLimit 2, MyWheel.OnAddedToScene), and the game sets only the
+                // callback's own point. MyGridPhysics.RigidBody_CollisionAddedCallbackClient walks the points the same
+                // way. The ground material is read at this callback's point: the points lie in one tyre patch.
+                int count = pair.NrContactPoints;
+                float friction = float.NaN;
+                for (int i = 0; i < count; i++)
+                {
+                    var point = pair.GetContactPointPropertiesAt(i);
+                    uint flags = point.UserData.AsUint;
+                    if ((flags & FrictionSetFlag) != 0)
+                        continue;
+                    if (float.IsNaN(friction))
+                        friction = wheel.Friction * (new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial?.Friction ?? 1f);
+                    point.Friction = friction;
+                    point.UserData = HkContactUserData.UInt(flags | FrictionSetFlag);
+                    applied = true;
+                }
             }
+            // what the tyre held against this ground in the last solve, for the anti-spin
+            DriveLimiter.AddContacts(TractionControl.GripOf(wheel), MySandboxGame.Static.SimulationFrameCounter, pair, other);
             return applied;
         }
     }

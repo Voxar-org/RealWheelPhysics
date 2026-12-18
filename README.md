@@ -10,7 +10,7 @@ The game turns the suspension's Friction setting into a wheel friction of 0.087 
 
 - The suspension's Friction curve keeps its shape but ends at 1.0 instead of 35. Braking still doubles it.
 - Every contact point between a wheel on a suspension and voxels gets wheel friction times the voxel material's friction, also the ones the game never handles: slow ones, and the points beyond the two callbacks a wheel gets each step. The game leaves those at Havok's mix of the two bodies.
-- Anti-spin: the game drives a wheel much harder than a tyre can grip, so it spins. Each frame the drive is limited to what the ground took from the wheel in the frame before, plus enough to keep the tyre at its allowed slip (15 % of the ground speed, at least 0.5 m/s). While a wheel is driven only the drive and the ground turn it about its axle, so that measure is exact.
+- Anti-spin: the game drives a wheel about 2.5 times harder than a rubber tyre grips, so it spins. Each frame the drive is limited to what the tyre can turn into push: friction × the normal impulse its ground contacts carried in the last solve × its radius, × the 93.3 % of the friction Havok gives a wheel. A wheel spinning clearly faster than the ground gets no drive until it grips again. Wheels report their contacts every 4 frames for this (the game's limit of 2 callbacks per contact is lifted on wheels).
 
 Wheels on grids, restitution and the wheels' own steering and braking help are unchanged.
 
@@ -35,3 +35,5 @@ dotnet test HavokTests -c Release -p:GameBin64="D:/SteamLibrary/steamapps/common
 - A flat body slides with the friction set on its contact points (deceleration Âµ Ã— g).
 - A wheel sliding along its axle gets 93 % of the friction set on its contact point.
 - The wheel response modifier every suspension puts on its wheel, and the wheel's callback limit of 2, do not change it.
+- The normal impulse on a wheel's contact points is its load; the game's callback limit of 2 per contact leaves a rolling wheel silent.
+- The game's drive spins a Wallaroo wheel; limited, it accelerates at 89 % of what its friction allows and creeps no more than Havok lets a tyre at that drive creep anyway.

@@ -18,6 +18,10 @@
     <Reference Include="VRage.Math"><HintPath>$(GameBin64)/VRage.Math.dll</HintPath></Reference>
   </ItemGroup>
   <ItemGroup>
+    <!-- the plugin's anti-spin arithmetic, exactly as the plugin compiles it -->
+    <Compile Include="../DriveLimiter.cs" Link="DriveLimiter.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <AssemblyAttribute Include="WheelFrictionTests.GameBin64Attribute"><_Parameter1>$(GameBin64)</_Parameter1></AssemblyAttribute>
   </ItemGroup>
 </Project>
