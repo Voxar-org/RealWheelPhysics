@@ -71,6 +71,7 @@ namespace WheelFriction
             control.OffText = MyStringId.GetOrCompute("Off");
             control.Getter = block => block is MyMotorSuspension suspension && IsOn(suspension);
             control.Setter = (block, on) => Write(block, on);
+            control.Enabled = _ => Settings.Enabled; // the game's own wheels have no anti-spin
             control.SupportsMultipleBlocks = true;
             MyAPIGateway.TerminalControls.AddControl<IMyMotorSuspension>(control);
         }

@@ -7,16 +7,20 @@ using VRage.FileSystem;
 
 namespace WheelFriction
 {
-    // The tuning a player can change in the settings window, kept in WheelFriction.cfg in the game's user data. It acts
-    // on wheels only: the friction of voxel materials and blocks under a wheel. Contact callbacks
-    // read it from Havok's threads, so a change swaps the whole table instead of writing into it.
+    // The tuning a player can change in the settings window, kept in WheelFriction.cfg in the game's user data: whether
+    // wheels are the plugin's or the game's own (Enabled, switched through WheelMode), and the friction of voxel
+    // materials and blocks under a wheel. Contact callbacks read it from Havok's threads, so a change swaps the whole
+    // table instead of writing into it.
     internal static class Settings
     {
         // friction coefficients, rubber on a surface: wet ice is about 0.05, grippy rock about 1.2; the game's materials
         // lie within 0.15-1.0
         internal const float MinFriction = 0f, MaxFriction = 1.5f;
 
-        private const string BlocksKey = "#blocks";
+        private const string BlocksKey = "#blocks", EnabledKey = "#enabled";
+
+        // false: every patch leaves wheels to the game
+        internal static volatile bool Enabled = true;
 
         private static volatile Dictionary<string, float> materials = new Dictionary<string, float>();
         internal static volatile float BlockFriction = 1f;
@@ -60,6 +64,11 @@ namespace WheelFriction
                     if (eq <= 0)
                         continue;
                     string key = line.Substring(0, eq).Trim(), text = line.Substring(eq + 1).Trim();
+                    if (key == EnabledKey)
+                    {
+                        Enabled = text != "0";
+                        continue;
+                    }
                     if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
                     {
                         if (key == BlocksKey)
@@ -76,10 +85,25 @@ namespace WheelFriction
             }
         }
 
-        internal static void Save()
+        // null when saved, else why not
+        internal static string TrySave()
+        {
+            try
+            {
+                Save();
+                return null;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is SecurityException)
+            {
+                return ex.Message;
+            }
+        }
+
+        private static void Save()
         {
             var lines = new List<string>
             {
+                EnabledKey + "=" + (Enabled ? "1" : "0"),
                 BlocksKey + "=" + BlockFriction.ToString(CultureInfo.InvariantCulture),
             };
             foreach (var pair in materials)

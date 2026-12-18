@@ -34,7 +34,7 @@ namespace WheelFriction
 
         private static void Postfix(MyMotorSuspension __instance)
         {
-            if (!(__instance.TopBlock is MyWheel wheel))
+            if (!Settings.Enabled || !(__instance.TopBlock is MyWheel wheel))
                 return; // the game retries later (m_updateFrictionNeeded), and this postfix runs again then
             wheel.Friction /= GameWheelFrictionScale;
             var body = wheel.CubeGrid.Physics?.RigidBody;
@@ -46,9 +46,6 @@ namespace WheelFriction
     [HarmonyPatch(typeof(MyGridPhysics), "RigidBody_ContactPointCallbackImpl")]
     internal static class WheelVoxelContactPatch
     {
-
-        private static readonly AccessTools.FieldRef<MyGridPhysics, MyCubeGrid> GridField =
-            AccessTools.FieldRefAccess<MyGridPhysics, MyCubeGrid>("m_grid");
 
         // cost measurement for tests, off by default: set Measure through reflection, read the counters, Stopwatch ticks
         internal static bool Measure = false;
@@ -75,27 +72,16 @@ namespace WheelFriction
             return runGame;
         }
 
-        // the suspension-mounted wheel whose grid this is, or null
-        private static MyWheel WheelOf(MyCubeGrid grid)
-        {
-            if (grid == null || grid.BlocksCount != 1)
-                return null;
-            foreach (var block in grid.GetFatBlocks())
-            {
-                var wheel = block as MyWheel;
-                return wheel != null && wheel.m_isSuspensionMounted ? wheel : null;
-            }
-            return null;
-        }
-
         // Rubber x surface on every point of a wheel's pair with voxels or blocks: the surface is the voxel material's
         // friction or a block's (Settings: the player's values, else the game's for voxels and 1 for blocks).
         // MyWheel.ContactPointCallback gives a wheel on an armor block its friction x 0.07: on the game's 0-35 scale up
         // to 2.45, on rubber's 0-1 here 0.07, like ice; this replaces it.
         private static void Postfix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
-            var grid = GridField(__instance);
-            var wheel = WheelOf(grid);
+            if (!Settings.Enabled)
+                return;
+            var grid = WheelMode.GridOf(__instance);
+            var wheel = WheelMode.WheelOf(grid);
             if (wheel == null)
                 return;
             var other = value.GetOtherEntity(grid) as MyEntity;
@@ -125,10 +111,14 @@ namespace WheelFriction
         // returns whether the game handles this callback too
         private static bool Apply(MyGridPhysics physics, ref HkContactPointEvent value)
         {
-            var grid = GridField(physics);
-            var wheel = WheelOf(grid);
+            var grid = WheelMode.GridOf(physics);
+            var wheel = WheelMode.WheelOf(grid);
             if (wheel == null)
                 return true;
+            var state = WheelMode.StateOf(wheel);
+            WheelMode.Seen(wheel, state);
+            if (!Settings.Enabled)
+                return true; // the game's own handling of every callback its limit lets through
             bool runGame = CountGameCallback(value.ContactProperties);
             var other = value.GetOtherEntity(grid) as MyEntity;
             bool voxel = other is MyVoxelBase;
@@ -137,7 +127,7 @@ namespace WheelFriction
 
             var pair = value.Base;
             // what the tyre held against this ground in the last solve, and its rolling radius, for its push (Traction)
-            var grip = TractionControl.GripOf(wheel);
+            var grip = state.Grip;
             ulong frame = MySandboxGame.Static.SimulationFrameCounter;
             Traction.AddContacts(grip, frame, pair, other);
             var body = grid.Physics?.RigidBody;
@@ -172,7 +162,7 @@ namespace WheelFriction
 
         private static void Postfix(MyStringId type, MyStringHash materialType1, MyStringHash materialType2, ref string __result)
         {
-            if (type == MyMaterialPropertiesHelper.CollisionType.Start && materialType1 == Wheel && materialType2 == Ice)
+            if (Settings.Enabled && type == MyMaterialPropertiesHelper.CollisionType.Start && materialType1 == Wheel && materialType2 == Ice)
                 __result = null;
         }
     }
@@ -194,7 +184,7 @@ namespace WheelFriction
 
         private static void Prefix(MySlimBlock block, ref HkShape[] shapes)
         {
-            if (!(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1 || !IsSphere(shapes[0]))
+            if (!Settings.Enabled || !(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1 || !IsSphere(shapes[0]))
                 return;
             string model = block.BlockDefinition.Model;
             HkShape[] tyre;
@@ -240,5 +230,14 @@ namespace WheelFriction
             float onVoxels = radius - MyPerGameSettings.PhysicsConvexRadius;
             return onVoxels > 0f && max > min ? new[] { WheelShape.TyreSphere(onVoxels, min, max) } : null;
         }
+    }
+
+    // The game sets a grid's contact callback limit again when its body is made, its shape rebuilt or it turns static or
+    // dynamic (MyGridPhysics.UpdateContactCallbackLimit): 1 for a grid of up to 5 blocks, so for a wheel. WheelMode puts
+    // a wheel's own limit back after it.
+    [HarmonyPatch(typeof(MyGridPhysics), "UpdateContactCallbackLimit")]
+    internal static class CallbackLimitPatch
+    {
+        private static void Postfix(MyGridPhysics __instance) => WheelMode.AfterGameCallbackLimit(__instance);
     }
 }

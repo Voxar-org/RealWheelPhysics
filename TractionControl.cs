@@ -21,11 +21,6 @@ namespace WheelFriction
         private static readonly MethodInfo ApplyDrive =
             AccessTools.Method(typeof(TractionControl), nameof(ApplyDriveImpulse));
 
-        // what each wheel's ground contacts held, filled by WheelVoxelContactPatch from the contact callbacks
-        private static readonly ConditionalWeakTable<MyWheel, Traction.Grip> Grips = new ConditionalWeakTable<MyWheel, Traction.Grip>();
-
-        internal static Traction.Grip GripOf(MyWheel wheel) => Grips.GetValue(wheel, _ => new Traction.Grip());
-
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
             int replaced = 0;
@@ -49,27 +44,39 @@ namespace WheelFriction
 
         internal static void ApplyDriveImpulse(HkRigidBody wheelBody, Vector3 impulse, MyMotorSuspension suspension)
         {
-            if (suspension.TopBlock is MyWheel wheel && AntiSpinSwitch.IsOn(suspension))
+            if (suspension.TopBlock is MyWheel wheel)
             {
-                Traction.Drive(GripOf(wheel), MySandboxGame.Static.SimulationFrameCounter, wheelBody, impulse,
-                    wheel.BlockDefinition.Size.X * wheel.CubeGrid.GridSizeHalf);
-                return;
+                var state = WheelMode.StateOf(wheel);
+                WheelMode.Seen(wheel, state);
+                if (Settings.Enabled && AntiSpinSwitch.IsOn(suspension))
+                {
+                    Traction.Drive(state.Grip, MySandboxGame.Static.SimulationFrameCounter, wheelBody, impulse,
+                        wheel.BlockDefinition.Size.X * wheel.CubeGrid.GridSizeHalf);
+                    return;
+                }
             }
             wheelBody.ApplyAngularImpulse(impulse);
         }
     }
 
-    // The game's limit of 2 contact callbacks per point (1 in simplified simulation) is lifted as the wheel enters the
-    // world, before it touches anything (Traction.LiftCallbackLimit). The game's own handling still gets only its own
-    // number of callbacks (WheelVoxelContactPatch).
+    // The game's limit of 2 contact callbacks per point (1 in simplified simulation) is lifted as a suspension wheel
+    // enters the world, before it touches anything (Traction.LiftCallbackLimit). The game's own handling still gets only
+    // its own number of callbacks (WheelVoxelContactPatch). Wheels on rotors keep it: nothing reads their contacts.
     [HarmonyPatch(typeof(MyWheel), nameof(MyWheel.OnAddedToScene))]
     internal static class WheelCallbackPatch
     {
         private static void Postfix(MyWheel __instance)
         {
+            WheelMode.Added(__instance);
             var body = __instance.CubeGrid.Physics?.RigidBody;
-            if (body != null)
+            if (body != null && Settings.Enabled && __instance.m_isSuspensionMounted)
                 Traction.LiftCallbackLimit(body);
         }
+    }
+
+    [HarmonyPatch(typeof(MyWheel), nameof(MyWheel.OnRemovedFromScene))]
+    internal static class WheelRemovedPatch
+    {
+        private static void Postfix(MyWheel __instance) => WheelMode.Removed(__instance);
     }
 }

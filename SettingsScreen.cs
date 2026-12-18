@@ -5,12 +5,14 @@ using System.Security;
 using System.Text;
 using Sandbox.Definitions;
 using Sandbox.Graphics.GUI;
+using VRage.Utils;
 using VRageMath;
 
 namespace WheelFriction
 {
-    // The settings window: friction on blocks and the friction of every voxel material, each with the game's
-    // value beside it. Changes act at once; the window saves them when it closes.
+    // The settings window: the game's own wheel physics instead of the plugin's, friction on blocks and the friction of
+    // every voxel material, each with the game's value beside it. Changes act at once; the window saves them when it
+    // closes.
     internal sealed class SettingsScreen : MyGuiScreenBase
     {
         private const float Width = 0.62f, Height = 0.86f, RowHeight = 0.045f;
@@ -22,7 +24,9 @@ namespace WheelFriction
             AddCaption("Wheel Friction");
 
             float top = -Height / 2f + 0.06f;
-            var list = new MyGuiControlList(new Vector2(0f, top + 0.04f + (Height - 0.24f) / 2f), new Vector2(Width - 0.06f, Height - 0.24f));
+            Controls.Add(CheckRow("Game wheel physics", top + 0.04f + RowHeight / 2f, () => !Settings.Enabled, on => WheelMode.Set(!on)));
+            float listTop = top + 0.04f + RowHeight + 0.01f, listHeight = Height - 0.24f - RowHeight - 0.01f;
+            var list = new MyGuiControlList(new Vector2(0f, listTop + listHeight / 2f), new Vector2(Width - 0.06f, listHeight));
             list.Controls.Add(Row("Blocks", 1f, () => Settings.BlockFriction, v => Settings.BlockFriction = v));
             var materials = MyDefinitionManager.Static.GetVoxelMaterialDefinitions()
                 .OrderBy(m => m.MaterialTypeName ?? "").ThenBy(m => m.Id.SubtypeName);
@@ -44,12 +48,28 @@ namespace WheelFriction
         // columns from the row's left edge: name, slider, value
         private const float NameWidth = 0.25f, SliderWidth = 0.15f, Gap = 0.01f;
 
+        private const float RowWidth = Width - 0.12f, RowLeft = -RowWidth / 2f;
+
+        private static MyGuiControlLabel NameLabel(string name) =>
+            new MyGuiControlLabel(new Vector2(RowLeft, 0f), text: name, textScale: 0.7f, isAutoEllipsisEnabled: true, maxWidth: NameWidth);
+
+        // a name and a checkbox in the slider column
+        private static MyGuiControlParent CheckRow(string name, float y, Func<bool> get, Action<bool> set)
+        {
+            var row = new MyGuiControlParent(new Vector2(0f, y), new Vector2(RowWidth, RowHeight));
+            row.Controls.Add(NameLabel(name));
+            var box = new MyGuiControlCheckbox(new Vector2(RowLeft + NameWidth + Gap, 0f), isChecked: get(),
+                originAlign: MyGuiDrawAlignEnum.HORISONTAL_LEFT_AND_VERTICAL_CENTER);
+            box.IsCheckedChanged = b => set(b.IsChecked);
+            row.Controls.Add(box);
+            return row;
+        }
+
         private static MyGuiControlParent Row(string name, float gameValue, Func<float> get, Action<float> set)
         {
-            float rowWidth = Width - 0.12f, left = -rowWidth / 2f;
-            var row = new MyGuiControlParent(size: new Vector2(rowWidth, RowHeight));
-            row.Controls.Add(new MyGuiControlLabel(new Vector2(left, 0f), text: name, textScale: 0.7f,
-                isAutoEllipsisEnabled: true, maxWidth: NameWidth));
+            float left = RowLeft;
+            var row = new MyGuiControlParent(size: new Vector2(RowWidth, RowHeight));
+            row.Controls.Add(NameLabel(name));
             var value = new MyGuiControlLabel(new Vector2(left + NameWidth + SliderWidth + 2f * Gap, 0f), text: Text(get(), gameValue), textScale: 0.7f);
             var slider = new MyGuiControlSlider(new Vector2(left + NameWidth + Gap + SliderWidth / 2f, 0f), Settings.MinFriction, Settings.MaxFriction, SliderWidth, get());
             slider.ValueChanged += s =>
@@ -69,15 +89,10 @@ namespace WheelFriction
         protected override void OnClosed()
         {
             base.OnClosed();
-            try
-            {
-                Settings.Save();
-            }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is SecurityException)
-            {
+            string error = Settings.TrySave();
+            if (error != null)
                 MyGuiSandbox.AddScreen(MyGuiSandbox.CreateMessageBox(MyMessageBoxStyleEnum.Error, MyMessageBoxButtonsType.OK,
-                    new StringBuilder(ex.Message), new StringBuilder("Could not save Wheel Friction settings")));
-            }
+                    new StringBuilder(error), new StringBuilder("Could not save Wheel Friction settings")));
         }
     }
 }
