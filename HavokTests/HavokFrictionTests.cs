@@ -62,7 +62,11 @@ namespace WheelFrictionTests
         }
 
         // the game's world settings (MyPhysics.CreateWorldCInfo), single threaded
-        public static HkWorld CreateWorld(int microsteps = 2)
+        // the game's multithreaded Havok (MyPhysics: ENABLE_HAVOK_MULTITHREADING and ENABLE_HAVOK_PARALLEL_SCHEDULING)
+        private static HkJobThreadPool threadPool;
+        private static HkJobQueue jobQueue;
+
+        public static HkWorld CreateWorld(int microsteps = 2, bool multithreaded = false)
         {
             var info = HkWorld.CInfo.Create();
             info.Gravity = new Vector3(0f, -Gravity, 0f);
@@ -71,7 +75,7 @@ namespace WheelFrictionTests
             info.SolverTau = 0.6f;
             info.SolverDamp = 1f;
             info.SolverIterations = 8;
-            info.SimulationType = HkWorld.SimulationType.SIMULATION_TYPE_CONTINUOUS;
+            info.SimulationType = multithreaded ? HkWorld.SimulationType.SIMULATION_TYPE_MULTITHREADED : HkWorld.SimulationType.SIMULATION_TYPE_CONTINUOUS;
             info.BroadPhaseNumMarkers = 0;
             info.BroadPhaseBorderBehaviour = HkWorld.BroadPhaseBorderBehaviour.BROADPHASE_BORDER_REMOVE_ENTITY;
             info.CollisionTolerance = 0.1f;
@@ -82,7 +86,39 @@ namespace WheelFrictionTests
             info.MinDesiredIslandSize = 2u;
             var world = new HkWorld(ref info);
             world.MarkForWrite();
+            if (multithreaded)
+            {
+                if (threadPool == null)
+                {
+                    threadPool = new HkJobThreadPool();
+                    jobQueue = new HkJobQueue(threadPool.ThreadCount + 1);
+                }
+                world.InitMultithreading(threadPool, jobQueue);
+            }
             return world;
+        }
+
+        // one step as the game takes it (MyPhysics.StepWorldsParallel for a multithreaded world)
+        public static void StepWorld(HkWorld world, bool multithreaded)
+        {
+            if (!multithreaded)
+            {
+                world.StepSimulation(Step, false);
+                return;
+            }
+            using (HkAccessControl.PushState(HkAccessControl.AccessState.SharedRead))
+            {
+                jobQueue.WaitPolicy = HkJobQueue.WaitPolicyT.WAIT_INDEFINITELY;
+                threadPool.ExecuteJobQueue(jobQueue);
+                world.ExecutePendingCriticalOperations();
+                world.UnmarkForWrite();
+                world.InitMtStep(jobQueue, Step);
+                jobQueue.WaitPolicy = HkJobQueue.WaitPolicyT.WAIT_UNTIL_ALL_WORK_COMPLETE;
+                jobQueue.ProcessAllJobs();
+                threadPool.WaitForCompletion();
+                world.FinishMtStep(jobQueue, threadPool);
+                world.MarkForWrite();
+            }
         }
 
         public const float Gravity = 9.8f;

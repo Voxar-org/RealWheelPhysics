@@ -10,9 +10,9 @@ The game turns the suspension's Friction setting into a wheel friction of 0.087 
 
 - The suspension's Friction curve keeps its shape but ends at 1.0 instead of 35. Braking still doubles it.
 - Every contact point between a wheel on a suspension and voxels gets wheel friction times the voxel material's friction, also the ones the game never handles: slow ones, and the points beyond the two callbacks a wheel gets each step. The game leaves those at Havok's mix of the two bodies.
-- Anti-spin: the game drives a wheel about 2.5 times harder than a rubber tyre grips, so it spins. Each frame the drive is limited to what the tyre can turn into push: friction � the normal impulse its ground contacts carried in the last solve � its radius, � the 93.3 % of the friction Havok gives a wheel. A wheel spinning clearly faster than the ground gets no drive until it grips again. Wheels report their contacts every 4 frames for this (the game's limit of 2 callbacks per contact is lifted on wheels).
+- Traction: the game drives a wheel with a spin far stronger than a tyre grips and leaves the push to Havok's friction, which breaks on voxel ground. Voxel ground is a mesh of 1 m triangles without welding, and a wheel (the game's wheels collide as spheres) rolling from triangle to triangle loses grip and spins at about 70 % of the push it holds on flat ground. On the ground the plugin turns the drive into the tyre's push itself: the drive at the tyre's radius, at most what its ground contacts hold (friction × normal impulse of the last solve), less what Havok's own friction pushed in the last step, as an impulse at the wheel's centre, and turns the wheel to roll with the ground. In the air the game's drive stays. Wheels report their contacts every 4 frames for this (the game's limit of 2 callbacks per contact is lifted on wheels).
 
-Wheels on grids, restitution and the wheels' own steering and braking help are unchanged.
+Wheels on grids, restitution, braking and the game's sideways help (`MyWheel.SteeringLogic`) are unchanged.
 
 ## Build and load
 
@@ -33,7 +33,8 @@ dotnet test HavokTests -c Release -p:GameBin64="D:/SteamLibrary/steamapps/common
 ```
 
 - A flat body slides with the friction set on its contact points (deceleration µ × g).
-- A wheel sliding along its axle gets 93 % of the friction set on its contact point.
-- The wheel response modifier every suspension puts on its wheel, and the wheel's callback limit of 2, do not change it.
-- The normal impulse on a wheel's contact points is its load; the game's callback limit of 2 per contact leaves a rolling wheel silent.
-- The game's drive spins a Wallaroo wheel; limited, it accelerates at 89 % of what its friction allows and creeps no more than Havok lets a tyre at that drive creep anyway.
+- A cylinder wheel sliding along its axle gets 93 % of the friction set on its contact point; the wheel response modifier every suspension puts on its wheel, and the wheel's callback limit of 2, do not change it.
+- The normal impulse on a wheel's contact points is its load, on flat and on triangle ground; the game's callback limit of 2 per contact leaves a rolling wheel silent.
+- On unwelded triangle ground (as voxels are built) a sphere wheel spins at a drive it holds on flat ground, and the triangle edges push a rolling wheel on their own (about 9 % more acceleration for the same drive; welded, the mesh gives the flat ground's figures).
+- The game's drive spins a Wallaroo wheel. Turned into the tyre's push it accelerates at friction × g on flat and triangle ground without slipping, passes a small drive on whole, and climbs 20° at g (µ cos 20° − sin 20°).
+- A braked tyre keeps its grip on 20°.

@@ -4,6 +4,7 @@
     <LangVersion>latest</LangVersion>
     <PlatformTarget>x64</PlatformTarget>
     <IsPackable>false</IsPackable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <GameBin64 Condition="'$(GameBin64)' == ''">D:/SteamLibrary/steamapps/common/SpaceEngineers/Bin64</GameBin64>
   </PropertyGroup>
   <ItemGroup>
@@ -19,7 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- the plugin's anti-spin arithmetic, exactly as the plugin compiles it -->
-    <Compile Include="../DriveLimiter.cs" Link="DriveLimiter.cs" />
+    <Compile Include="../Traction.cs" Link="Traction.cs" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="WheelFrictionTests.GameBin64Attribute"><_Parameter1>$(GameBin64)</_Parameter1></AssemblyAttribute>

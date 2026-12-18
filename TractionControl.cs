@@ -11,19 +11,12 @@ using VRageMath;
 
 namespace WheelFriction
 {
-    // Anti-spin: the game drives a wheel with an angular impulse every frame (MyMotorSuspension.Accelerate) far stronger
-    // than a rubber tyre can put on the ground, so the wheel spins. Each drive is limited to what the tyre's ground
-    // contacts held in the last solve (DriveLimiter).
+    // The game drives a wheel with an angular impulse every frame (MyMotorSuspension.Accelerate) and leaves the push on
+    // the ground to Havok's tyre friction, which breaks on voxel ground. On the ground, the drive is turned into the
+    // tyre's push here (Traction); in the air the game's drive stays.
     [HarmonyPatch(typeof(MyMotorSuspension), "Accelerate")]
     internal static class TractionControl
     {
-        // switch for tests (A/B through reflection)
-        internal static bool Enabled = true;
-
-        // why the last calls did or did not cut the drive (read through reflection while testing)
-        internal static long Calls, NoGrip, Cut;
-        internal static float LastMaxDrive, LastScale, LastSlip;
-
         // the ground normal under the wheel, pointing toward its vehicle
         private static bool GroundNormal(MyWheel wheel, MyMotorSuspension suspension, out Vector3 normal)
         {
@@ -47,9 +40,9 @@ namespace WheelFriction
             AccessTools.Method(typeof(TractionControl), nameof(ApplyDriveImpulse));
 
         // what each wheel's ground contacts held, filled by WheelVoxelContactPatch from the contact callbacks
-        private static readonly ConditionalWeakTable<MyWheel, DriveLimiter.Grip> Grips = new ConditionalWeakTable<MyWheel, DriveLimiter.Grip>();
+        private static readonly ConditionalWeakTable<MyWheel, Traction.Grip> Grips = new ConditionalWeakTable<MyWheel, Traction.Grip>();
 
-        internal static DriveLimiter.Grip GripOf(MyWheel wheel) => Grips.GetValue(wheel, _ => new DriveLimiter.Grip());
+        internal static Traction.Grip GripOf(MyWheel wheel) => Grips.GetValue(wheel, _ => new Traction.Grip());
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
         {
@@ -74,30 +67,33 @@ namespace WheelFriction
 
         internal static void ApplyDriveImpulse(HkRigidBody wheelBody, Vector3 impulse, MyMotorSuspension suspension)
         {
-            if (Enabled && suspension.TopBlock is MyWheel wheel)
+            if (suspension.TopBlock is MyWheel wheel)
             {
-                Calls++;
                 // the readings need the contact callbacks of a lasting contact: MyWheel.OnAddedToScene limits them to 2
-                // per contact (a resting or rolling tyre then goes silent, DriveLimiterTests); every CallbackDelay frames
+                // per contact (a resting or rolling tyre then goes silent, TractionTests); every CallbackDelay frames
                 // instead keeps their cost down
                 if (wheelBody.CallbackLimit != 0)
                 {
                     wheelBody.CallbackLimit = 0;
-                    wheelBody.ContactPointCallbackDelay = DriveLimiter.CallbackDelay;
+                    wheelBody.ContactPointCallbackDelay = Traction.CallbackDelay;
                 }
-                // the drive turns the wheel about its axle; the tyre's lever is its radius
-                float radius = wheel.BlockDefinition.Size.X * wheel.CubeGrid.GridSizeHalf;
-                float maxDrive = LastMaxDrive = DriveLimiter.MaxDrive(GripOf(wheel), MySandboxGame.Static.SimulationFrameCounter, radius);
-                if (float.IsNaN(maxDrive))
-                    NoGrip++; // no recent ground contact: only the spin guard limits the drive
+                var grip = GripOf(wheel);
+                ulong frame = MySandboxGame.Static.SimulationFrameCounter;
+                float held = Traction.Held(grip, frame);
+                float radius = Traction.Radius(grip);
                 float length = impulse.Length();
-                float slip = 0f, groundSpeed = 0f;
-                if (length > 0f && GroundNormal(wheel, suspension, out Vector3 normal))
-                    slip = LastSlip = DriveLimiter.Slip(wheelBody, impulse / length, normal, radius, out groundSpeed);
-                float scale = LastScale = DriveLimiter.Scale(length, maxDrive, slip, groundSpeed);
-                if (scale < 1f)
-                    Cut++;
-                impulse *= scale;
+                if (!float.IsNaN(held) && !float.IsNaN(radius) && length > 0f && GroundNormal(wheel, suspension, out Vector3 normal))
+                {
+                    float inertia = Traction.AxleInertia(wheelBody, impulse / length);
+                    if (!float.IsNaN(inertia))
+                    {
+                        Traction.Push(grip, frame, impulse, normal, radius, held, inertia,
+                            wheelBody.LinearVelocity, wheelBody.AngularVelocity, out Vector3 linear, out Vector3 angular);
+                        wheelBody.ApplyLinearImpulse(linear);
+                        wheelBody.ApplyAngularImpulse(angular);
+                        return;
+                    }
+                }
             }
             wheelBody.ApplyAngularImpulse(impulse);
         }

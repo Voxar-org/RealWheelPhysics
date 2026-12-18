@@ -9,6 +9,7 @@ using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
 using VRage.Game.Entity;
+using VRageMath;
 
 namespace WheelFriction
 {
@@ -106,8 +107,16 @@ namespace WheelFriction
                     applied = true;
                 }
             }
-            // what the tyre held against this ground in the last solve, for the anti-spin
-            DriveLimiter.AddContacts(TractionControl.GripOf(wheel), MySandboxGame.Static.SimulationFrameCounter, pair, other);
+            // what the tyre held against this ground in the last solve, and its rolling radius, for its push (Traction)
+            var grip = TractionControl.GripOf(wheel);
+            ulong frame = MySandboxGame.Static.SimulationFrameCounter;
+            Traction.AddContacts(grip, frame, pair, other);
+            var body = grid.Physics?.RigidBody;
+            if (body != null)
+            {
+                var contact = value.ContactPoint;
+                Traction.AddRadius(grip, frame, System.Math.Abs(Vector3.Dot(body.CenterOfMassWorld - contact.Position, contact.Normal)));
+            }
             return applied;
         }
     }
