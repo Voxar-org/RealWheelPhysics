@@ -46,8 +46,6 @@ namespace WheelFriction
     [HarmonyPatch(typeof(MyGridPhysics), "RigidBody_ContactPointCallbackImpl")]
     internal static class WheelVoxelContactPatch
     {
-        // free bit in the contact's UserData next to MyGridContactInfo.ContactFlags (0x1, 0x8-0x80): friction already set
-        private const uint FrictionSetFlag = 0x100;
 
         private static readonly AccessTools.FieldRef<MyGridPhysics, MyCubeGrid> GridField =
             AccessTools.FieldRefAccess<MyGridPhysics, MyCubeGrid>("m_grid");
@@ -56,7 +54,6 @@ namespace WheelFriction
         internal static bool Measure = false;
         internal static long Ticks;
         internal static long Calls;
-        internal static long Applied;
 
         // The game limits a wheel's contact callbacks to 2 per contact point, 1 in simplified simulation
         // (MyWheel.OnAddedToScene); the push (Traction) needs a lasting contact's readings, so WheelCallbackPatch lifts it.
@@ -70,13 +67,11 @@ namespace WheelFriction
         private static bool Prefix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
             if (!Measure)
-                return Apply(__instance, ref value, out _);
+                return Apply(__instance, ref value);
             long start = Stopwatch.GetTimestamp();
-            bool runGame = Apply(__instance, ref value, out bool applied);
+            bool runGame = Apply(__instance, ref value);
             Interlocked.Add(ref Ticks, Stopwatch.GetTimestamp() - start);
             Interlocked.Increment(ref Calls);
-            if (applied)
-                Interlocked.Increment(ref Applied);
             return runGame;
         }
 
@@ -93,29 +88,43 @@ namespace WheelFriction
             return null;
         }
 
-        // Rubber on blocks. MyWheel.ContactPointCallback gives a wheel on an armor block (a block without a fat block)
-        // its friction x 0.07: on the game's 0-35 scale that is up to 2.45, on rubber's 0-1 here it would be 0.07, like
-        // ice, and a rover could not drive up onto a grid. After the game's handling, every point of a wheel-block pair
-        // gets the wheel's own friction: rubber x a block's surface of 1, as voxels without a friction of their own.
+        // Rubber x surface on every point of a wheel's pair with voxels or blocks: the surface is the voxel material's
+        // friction or a block's (Settings: the player's values, else the game's for voxels and 1 for blocks).
+        // MyWheel.ContactPointCallback gives a wheel on an armor block its friction x 0.07: on the game's 0-35 scale up
+        // to 2.45, on rubber's 0-1 here 0.07, like ice; this replaces it.
         private static void Postfix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
             var grid = GridField(__instance);
             var wheel = WheelOf(grid);
-            if (wheel == null || !(value.GetOtherEntity(grid) is MyCubeGrid))
+            if (wheel == null)
                 return;
+            var other = value.GetOtherEntity(grid) as MyEntity;
+            float friction;
+            if (other is MyVoxelBase)
+            {
+                // rubber x ground; the ground material read at this callback's point: the points lie in one tyre patch
+                var material = new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial;
+                friction = wheel.Friction * (material == null ? 1f : Settings.MaterialFriction(material.Id.SubtypeName, material.Friction));
+            }
+            else if (other is MyCubeGrid)
+                friction = wheel.Friction * Settings.BlockFriction;
+            else
+                return;
+            // every point of the pair, after the game's own handling (it sets only this callback's point, the 0.07 on
+            // armor among it), and at every callback, so a changed setting reaches lasting contacts too.
+            // MyGridPhysics.RigidBody_CollisionAddedCallbackClient walks a pair's points the same way.
             var pair = value.Base;
             int count = pair.NrContactPoints;
             for (int i = 0; i < count; i++)
             {
                 var point = pair.GetContactPointPropertiesAt(i);
-                point.Friction = wheel.Friction;
+                point.Friction = friction;
             }
         }
 
         // returns whether the game handles this callback too
-        private static bool Apply(MyGridPhysics physics, ref HkContactPointEvent value, out bool applied)
+        private static bool Apply(MyGridPhysics physics, ref HkContactPointEvent value)
         {
-            applied = false;
             var grid = GridField(physics);
             var wheel = WheelOf(grid);
             if (wheel == null)
@@ -127,27 +136,6 @@ namespace WheelFriction
                 return runGame;
 
             var pair = value.Base;
-            if (voxel)
-            {
-                // Rubber x ground on every point of the pair, from any of its callbacks: a pair can have more points
-                // than the wheel gets callbacks (CallbackLimit 2, MyWheel.OnAddedToScene), and the game sets only the
-                // callback's own point. MyGridPhysics.RigidBody_CollisionAddedCallbackClient walks the points the same
-                // way. The ground material is read at this callback's point: the points lie in one tyre patch.
-                int count = pair.NrContactPoints;
-                float friction = float.NaN;
-                for (int i = 0; i < count; i++)
-                {
-                    var point = pair.GetContactPointPropertiesAt(i);
-                    uint flags = point.UserData.AsUint;
-                    if ((flags & FrictionSetFlag) != 0)
-                        continue;
-                    if (float.IsNaN(friction))
-                        friction = wheel.Friction * (new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial?.Friction ?? 1f);
-                    point.Friction = friction;
-                    point.UserData = HkContactUserData.UInt(flags | FrictionSetFlag);
-                    applied = true;
-                }
-            }
             // what the tyre held against this ground in the last solve, and its rolling radius, for its push (Traction)
             var grip = TractionControl.GripOf(wheel);
             ulong frame = MySandboxGame.Static.SimulationFrameCounter;

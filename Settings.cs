@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Security;
+using VRage.FileSystem;
+
+namespace WheelFriction
+{
+    // The tuning a player can change in the settings window, kept in WheelFriction.cfg in the game's user data. It acts
+    // on wheels only: the friction of voxel materials and blocks under a wheel, and the anti-spin. Contact callbacks
+    // read it from Havok's threads, so a change swaps the whole table instead of writing into it.
+    internal static class Settings
+    {
+        // friction coefficients, rubber on a surface: wet ice is about 0.05, grippy rock about 1.2; the game's materials
+        // lie within 0.15-1.0
+        internal const float MinFriction = 0f, MaxFriction = 1.5f;
+
+        private const string BlocksKey = "#blocks", AntiSpinKey = "#antispin";
+
+        private static volatile Dictionary<string, float> materials = new Dictionary<string, float>();
+        internal static volatile bool AntiSpin = true;
+        internal static volatile float BlockFriction = 1f;
+
+        private static string Path => System.IO.Path.Combine(MyFileSystem.UserDataPath, "WheelFriction.cfg");
+
+        // a voxel material's friction for wheels: the player's value, or the game's
+        internal static float MaterialFriction(string subtypeId, float gameValue) =>
+            subtypeId != null && materials.TryGetValue(subtypeId, out float value) ? value : gameValue;
+
+        internal static bool HasMaterial(string subtypeId) => materials.ContainsKey(subtypeId);
+
+        internal static void SetMaterial(string subtypeId, float? value)
+        {
+            var copy = new Dictionary<string, float>(materials);
+            if (value.HasValue)
+                copy[subtypeId] = Clamp(value.Value);
+            else
+                copy.Remove(subtypeId);
+            materials = copy;
+        }
+
+        internal static void ResetAll()
+        {
+            materials = new Dictionary<string, float>();
+            BlockFriction = 1f;
+            AntiSpin = true;
+        }
+
+        private static float Clamp(float value) => Math.Max(MinFriction, Math.Min(MaxFriction, value));
+
+        internal static void Load()
+        {
+            try
+            {
+                if (!File.Exists(Path))
+                    return;
+                var loaded = new Dictionary<string, float>();
+                foreach (string line in File.ReadAllLines(Path))
+                {
+                    int eq = line.LastIndexOf('=');
+                    if (eq <= 0)
+                        continue;
+                    string key = line.Substring(0, eq).Trim(), text = line.Substring(eq + 1).Trim();
+                    if (key == AntiSpinKey)
+                        AntiSpin = text != "0";
+                    else if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
+                    {
+                        if (key == BlocksKey)
+                            BlockFriction = Clamp(value);
+                        else
+                            loaded[key] = Clamp(value);
+                    }
+                }
+                materials = loaded;
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is SecurityException)
+            {
+                // unreadable: the game's values
+            }
+        }
+
+        internal static void Save()
+        {
+            var lines = new List<string>
+            {
+                AntiSpinKey + "=" + (AntiSpin ? "1" : "0"),
+                BlocksKey + "=" + BlockFriction.ToString(CultureInfo.InvariantCulture),
+            };
+            foreach (var pair in materials)
+                lines.Add(pair.Key + "=" + pair.Value.ToString(CultureInfo.InvariantCulture));
+            File.WriteAllLines(Path, lines);
+        }
+    }
+}

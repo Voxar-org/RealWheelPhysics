@@ -19,6 +19,10 @@ The game turns the suspension's Friction setting into a wheel friction of 0.087 
 
 Restitution, braking and the game's sideways help (`MyWheel.SteeringLogic`) are unchanged.
 
+## Settings
+
+Pulsar's settings button on the plugin, or `/wheelfriction` in chat, opens a window: anti-spin on or off (off: the game's own drive), the friction wheels get on blocks, and the friction wheels get on each voxel material, each with the game's value beside it (0–1.5). Changes act at once and are saved to `WheelFriction.cfg` in the game's user data when the window closes. They act on wheels only, and on this computer only: in multiplayer the server and every client have their own.
+
 ## Build and load
 
 ```powershell

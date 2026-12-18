@@ -17,6 +17,7 @@
     <Reference Include="VRage.Game"><HintPath>$(GameBin64)/VRage.Game.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="VRage.Math"><HintPath>$(GameBin64)/VRage.Math.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Sandbox.Game"><HintPath>$(GameBin64)/Sandbox.Game.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="Sandbox.Graphics"><HintPath>$(GameBin64)/Sandbox.Graphics.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="Sandbox.Common"><HintPath>$(GameBin64)/Sandbox.Common.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="VRage.Render"><HintPath>$(GameBin64)/VRage.Render.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="HavokWrapper"><HintPath>$(GameBin64)/HavokWrapper.dll</HintPath><Private>false</Private></Reference>

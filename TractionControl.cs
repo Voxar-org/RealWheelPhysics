@@ -49,7 +49,7 @@ namespace WheelFriction
 
         internal static void ApplyDriveImpulse(HkRigidBody wheelBody, Vector3 impulse, MyMotorSuspension suspension)
         {
-            if (suspension.TopBlock is MyWheel wheel)
+            if (Settings.AntiSpin && suspension.TopBlock is MyWheel wheel)
             {
                 Traction.Drive(GripOf(wheel), MySandboxGame.Static.SimulationFrameCounter, wheelBody, impulse,
                     wheel.BlockDefinition.Size.X * wheel.CubeGrid.GridSizeHalf);
