@@ -9,8 +9,8 @@ namespace RealWheelPhysics
     // wheels turn 13 % faster than the ground under them, and its track is 0.34 m narrower than its tyres.
     //
     // Here the game's sphere keeps its radius and moves along the axle to the tyre's centre, so the vehicle's track is
-    // its tyres'. The sphere reaches past the tyre's outer face; contacts there that push the wheel sideways are
-    // switched off (BesideTyre). A sphere because Havok rolls spheres smoothly and every cylinder roughly: a doughnut (a cylinder of no length with a convex radius as wide as the
+    // its tyres'. The sphere reaches past the tyre's faces; contacts there that do not carry the wheel are switched off
+    // (BesideTyre). A sphere because Havok rolls spheres smoothly and every cylinder roughly: a doughnut (a cylinder of no length with a convex radius as wide as the
     // tyre) or a rounded cylinder bobs a rover on its suspension up to 0.09 m and drags it, on flat ground too, towed
     // without drive, at any number of the cylinder's virtual side segments (RoverTests).
     //
@@ -46,25 +46,25 @@ namespace RealWheelPhysics
         internal static HkShape TyreSphere(float radius, float centre) =>
             new HkConvexTranslateShape(new HkSphereShape(radius), new Vector3(0f, centre, 0f), HkReferencePolicy.TakeOwnership);
 
-        // a contact carries the wheel when it pushes it toward its suspension: its normal within 60 degrees of that way,
-        // as ground does under the tyre, also ground rising outward under its outer edge
+        // a contact carries the wheel when it pushes it the way its suspension gives (toward the vehicle): its normal
+        // within 60 degrees of that way, as ground does under the tyre, also ground rising outward under its outer edge
         private const float CarryShare = 0.5f;
 
-        // whether a contact on the sphere is to be switched off: beyond the tyre's outer face, where the tyre is not, and
-        // not carrying the wheel (a rock, a wall or a block beside it, a character standing on it).
-        // along: the contact point along the axle from the model's origin, signed outward; outerFace: the tyre's outer face
-        // the same way; carry: the contact's push on the wheel (its normal toward the sphere's centre) along the way from
-        // the sphere's centre to its suspension, across the axle (CarryDirection)
-        internal static bool BesideTyre(float along, float outerFace, float carry) =>
-            along > outerFace && carry < CarryShare;
+        // whether a contact on the sphere is to be switched off: past either of the tyre's faces, where the tyre is not,
+        // and not carrying the wheel (a rock, a wall or a block beside it, a character standing on it).
+        // along: the contact point along the axle (the model's Y); axleMin, axleMax: the tyre's faces the same way;
+        // carry: the contact's push on the wheel (its normal toward the sphere's centre) along the way its suspension
+        // gives, across the axle (Carry)
+        internal static bool BesideTyre(float along, float axleMin, float axleMax, float carry) =>
+            (along < axleMin || along > axleMax) && carry < CarryShare;
 
         // the share of a contact's push that carries the wheel: normal (either sign, as Havok gives it) turned toward the
-        // sphere's centre, along toSuspension (from the sphere's centre to the suspension) with the axle taken out
-        internal static float Carry(Vector3 normal, Vector3 point, Vector3 sphereCentre, Vector3 toSuspension, Vector3 axle)
+        // sphere's centre, along suspensionWay (the way the suspension gives) with the axle taken out
+        internal static float Carry(Vector3 normal, Vector3 point, Vector3 sphereCentre, Vector3 suspensionWay, Vector3 axle)
         {
             if (Vector3.Dot(normal, sphereCentre - point) < 0f)
                 normal = -normal;
-            Vector3 up = toSuspension - axle * Vector3.Dot(toSuspension, axle);
+            Vector3 up = suspensionWay - axle * Vector3.Dot(suspensionWay, axle);
             float length = up.Length();
             return length > 0f ? Vector3.Dot(normal, up / length) : 1f; // no direction: counts as carrying, kept
         }

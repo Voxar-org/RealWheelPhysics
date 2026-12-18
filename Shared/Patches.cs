@@ -117,7 +117,7 @@ namespace RealWheelPhysics
             if (!Settings.Enabled)
                 return true; // the game's own handling of every callback its limit lets through
             var other = value.Base.GetOtherEntity(grid, out bool wheelIsA) as MyEntity;
-            // the tyre's body is for characters only; the sphere carries the wheel, but not past the tyre's outer face
+            // the tyre's body is for characters only; the sphere carries the wheel, but not past the tyre's faces
             bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
                 && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
             if (onBody ? !(other is MyCharacter) : BesideTyre(wheel, grid, ref value))
@@ -147,12 +147,12 @@ namespace RealWheelPhysics
             return runGame;
         }
 
-        // whether this contact lies on the part of the wheel's sphere beyond its tyre's outer face and does not carry the
-        // wheel (WheelShape.BesideTyre): something beside or on the wheel where the tyre is not
+        // whether this contact lies on the part of the wheel's sphere past its tyre's faces and does not carry the wheel
+        // (WheelShape.BesideTyre): something beside or on the wheel where the tyre is not
         private static bool BesideTyre(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value)
         {
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
-            if (tyre == null || tyre.Outward == 0)
+            if (tyre == null)
                 return false;
             var physics = grid.Physics;
             var suspension = wheel.Stator;
@@ -161,14 +161,15 @@ namespace RealWheelPhysics
             var model = wheel.WorldMatrix;
             var contact = value.ContactPoint;
             Vector3D point = physics.ClusterToWorld(contact.Position);
-            float along = (float)Vector3D.Dot(point - model.Translation, model.Up) * tyre.Outward;
-            float outerFace = tyre.Outward > 0 ? tyre.AxleMax : -tyre.AxleMin;
-            if (along <= outerFace)
+            float along = (float)Vector3D.Dot(point - model.Translation, model.Up);
+            if (along >= tyre.AxleMin && along <= tyre.AxleMax)
                 return false;
             Vector3D centre = model.Translation + model.Up * WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax);
+            // the suspension moves the wheel along its block's Forward, toward the vehicle: the wheel hangs at the
+            // suspension's dummy + Forward x Height, Height negative (MyMotorSuspension.FillConstraintData)
             float carry = WheelShape.Carry(contact.Normal, (Vector3)(point - centre), Vector3.Zero,
-                (Vector3)(suspension.WorldMatrix.Translation - centre), (Vector3)model.Up);
-            return WheelShape.BesideTyre(along, outerFace, carry);
+                (Vector3)suspension.WorldMatrix.Forward, (Vector3)model.Up);
+            return WheelShape.BesideTyre(along, tyre.AxleMin, tyre.AxleMax, carry);
         }
 
         // counts this callback of its contact point for the game; false past the game's own limit

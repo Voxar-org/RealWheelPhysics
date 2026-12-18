@@ -47,7 +47,7 @@ namespace RealWheelPhysicsTests
             float along = Vector3.Dot(point - m.Translation, axle);
             Vector3 centre = m.Translation + axle * WheelShape.SphereCentre(AxleMin, AxleMax);
             float carry = WheelShape.Carry(e.ContactPoint.Normal, point, centre, Vector3.UnitY, axle);
-            if (WheelShape.BesideTyre(along, AxleMax, carry))
+            if (WheelShape.BesideTyre(along, AxleMin, AxleMax, carry))
             {
                 var properties = e.ContactProperties;
                 properties.IsDisabled = true;
@@ -122,19 +122,23 @@ namespace RealWheelPhysicsTests
             Assert.True(lowest > Radius + BoxRounding - 0.02f, $"sank to {lowest}");
         }
 
-        [Fact]
-        public void WallBesideTheTyreDoesNotTouchIt()
+        // on either side: past the outer face (+1) or the inner one (-1)
+        [Theory]
+        [InlineData(1)]
+        [InlineData(-1)]
+        public void WallBesideTheTyreDoesNotTouchIt(int side)
         {
             var world = Havok.CreateWorld();
             world.AddRigidBody(new HkRigidBody(new HkRigidBodyCinfo
             {
                 Shape = new HkBoxShape(new Vector3(50f, 0.5f, 50f)), MotionType = HkMotionType.Fixed, Position = new Vector3(0f, -0.5f, 0f),
             }));
-            // a wall 0.2 m beyond the tyre's outer face, inside the sphere's reach (its centre at 0.169, radius 0.67)
-            const float wallFace = AxleMax + 0.2f;
+            // a wall 0.2 m past the tyre's face, inside the sphere's reach (its centre at 0.169, radius 0.67: 0.839 out,
+            // -0.501 in)
+            float wallFace = side > 0 ? AxleMax + 0.2f : AxleMin - 0.2f;
             world.AddRigidBody(new HkRigidBody(new HkRigidBodyCinfo
             {
-                Shape = new HkBoxShape(new Vector3(0.5f, 2f, 5f)), MotionType = HkMotionType.Fixed, Position = new Vector3(wallFace + 0.5f, 2f, 0f),
+                Shape = new HkBoxShape(new Vector3(0.5f, 2f, 5f)), MotionType = HkMotionType.Fixed, Position = new Vector3(wallFace + side * 0.5f, 2f, 0f),
             }));
             int switchedOff = 0;
             var wheel = AddWheel(world, new Vector3(0f, Radius + 0.02f, 0f));

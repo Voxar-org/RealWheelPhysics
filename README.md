@@ -54,10 +54,11 @@ reaches the server in multiplayer.
   4 frames for this; the game's own contact handling (dust, trails, sounds) still gets only its 2 callbacks per
   contact point.
 - Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
-  the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's outer face (the
-  side away from the axle stub that joins the suspension); there, where the tyre is not, every contact that does not
-  carry the wheel toward its suspension is switched off: rocks, walls and blocks beside it, a character standing on it.
-  Ground rising outward still holds it up.
+  the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; there,
+  where the tyre is not, every contact that does not push the wheel the way its suspension gives is switched off: rocks,
+  walls and blocks beside it, a character standing on it. Ground rising toward the side still holds it up. (A character
+  already standing still on it stays: its own support check falls back to a shape query that sees the sphere; it falls
+  through once it moves.)
 - A body for characters: a sphere cannot fill a tyre, and near its faces a character walked into the tyre's rim. Each
   wheel also gets a cylinder across the tyre's width, 2 cm smaller than the sphere so it stays off flat ground. Only
   characters touch it; its other contacts are switched off. A contact's shape key names the shape it touched. A sphere and
@@ -111,9 +112,9 @@ dotnet test Tests/HavokTests -c Release
   ice, also multithreaded, also with contacts the game had silenced), and climbs 20° at g (µ cos 20° − sin 20°).
 - The plugin's sphere pushes the same and slides sideways over unwelded triangle edges at 15 and 30 m/s without being
   lifted.
-- A wall beside the tyre, within the sphere's reach past the tyre's outer face, does not touch the wheel; a box standing
-  on the sphere past that face falls through; ground rising outward at 40°, which touches the sphere past that face,
-  still carries it.
+- A wall beside the tyre, within the sphere's reach past either of the tyre's faces, does not touch the wheel; a box
+  standing on the sphere past the outer face falls through; ground rising outward at 40°, which touches the sphere past
+  that face, still carries it.
 - In the game's grid shape a contact's shape key names which of a block's shapes it touched.
 - A whole Wallaroo (its measured masses, inertias, suspension, restitution and wheel response modifier) bobs on
   cylinders and rolls flat on spheres. Driven on the plugin's spheres over triangles it stays down on ice; on rock it
