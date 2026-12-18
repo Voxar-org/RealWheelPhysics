@@ -7,6 +7,7 @@ using HarmonyLib;
 using Havok;
 using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities.Blocks;
+using Sandbox.Game.Entities.Character;
 using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.Entities;
 using Sandbox.Game.World;
@@ -115,14 +116,19 @@ namespace RealWheelPhysics
             WheelMode.Seen(wheel, state);
             if (!Settings.Enabled)
                 return true; // the game's own handling of every callback its limit lets through
-            if (BesideTyre(wheel, grid, ref value))
+            var other = value.Base.GetOtherEntity(grid, out bool wheelIsA) as MyEntity;
+            // the tyre's body is for characters only; the sphere carries the wheel, but not past the tyre's outer face
+            bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
+                && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
+            if (onBody ? !(other is MyCharacter) : BesideTyre(wheel, grid, ref value))
             {
                 var point = value.ContactProperties;
                 point.IsDisabled = true; // as MyCharacter switches off a ladder's contacts
                 return false;
             }
+            if (onBody)
+                return true; // a character: the game's own handling
             bool runGame = CountGameCallback(value.ContactProperties);
-            var other = value.GetOtherEntity(grid) as MyEntity;
             bool voxel = other is MyVoxelBase;
             if (!voxel && !(other is MyCubeGrid otherGrid && otherGrid.IsStatic))
                 return runGame;
@@ -141,23 +147,28 @@ namespace RealWheelPhysics
             return runGame;
         }
 
-        // whether this contact lies on the part of the wheel's sphere beyond its tyre's outer face and pushes the wheel
-        // sideways (WheelShape.BesideTyre): something beside the wheel where the tyre is not
+        // whether this contact lies on the part of the wheel's sphere beyond its tyre's outer face and does not carry the
+        // wheel (WheelShape.BesideTyre): something beside or on the wheel where the tyre is not
         private static bool BesideTyre(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value)
         {
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
             if (tyre == null || tyre.Outward == 0)
                 return false;
             var physics = grid.Physics;
-            if (physics == null)
+            var suspension = wheel.Stator;
+            if (physics == null || suspension == null)
                 return false;
             var model = wheel.WorldMatrix;
             var contact = value.ContactPoint;
             Vector3D point = physics.ClusterToWorld(contact.Position);
             float along = (float)Vector3D.Dot(point - model.Translation, model.Up) * tyre.Outward;
             float outerFace = tyre.Outward > 0 ? tyre.AxleMax : -tyre.AxleMin;
-            float axleShare = Math.Abs(Vector3.Dot(contact.Normal, (Vector3)model.Up));
-            return WheelShape.BesideTyre(along, outerFace, axleShare);
+            if (along <= outerFace)
+                return false;
+            Vector3D centre = model.Translation + model.Up * WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax);
+            float carry = WheelShape.Carry(contact.Normal, (Vector3)(point - centre), Vector3.Zero,
+                (Vector3)(suspension.WorldMatrix.Translation - centre), (Vector3)model.Up);
+            return WheelShape.BesideTyre(along, outerFace, carry);
         }
 
         // counts this callback of its contact point for the game; false past the game's own limit
@@ -180,6 +191,14 @@ namespace RealWheelPhysics
     internal static class TyreSpherePatch
     {
         private static readonly Dictionary<string, HkShape[]> Shapes = new Dictionary<string, HkShape[]>();
+
+        // whether the model's wheels have the plugin's shapes with the tyre's body (a modded wheel's own collision can
+        // have several shapes, none of them that body)
+        internal static bool HasBody(string model)
+        {
+            lock (Shapes)
+                return Shapes.TryGetValue(model, out var shapes) && shapes != null && shapes.Length > WheelShape.BodyIndex;
+        }
 
         private static MethodBase TargetMethod() =>
             AccessTools.Method(AccessTools.TypeByName("Sandbox.Game.Entities.Cube.MyCubeBlockCollector"), "AddShapesCustom");
@@ -210,9 +229,16 @@ namespace RealWheelPhysics
             return shape.ShapeType == HkShapeType.Sphere ? ((HkSphereShape)shape).Radius : float.NaN;
         }
 
-        // the game's sphere, moved along the axle (WheelShape); null keeps the model's own collision
-        private static HkShape[] Fit(TyreModel tyre, float radius) =>
-            tyre == null ? null : new[] { WheelShape.TyreSphere(radius, WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax, tyre.Outward)) };
+        // the game's sphere, moved along the axle, and the tyre's body for characters (WheelShape, in its order); null
+        // keeps the model's own collision
+        private static HkShape[] Fit(TyreModel tyre, float radius)
+        {
+            if (tyre == null)
+                return null;
+            var sphere = WheelShape.TyreSphere(radius, WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax));
+            var body = WheelShape.TyreBody(radius, tyre.AxleMin, tyre.AxleMax);
+            return body.HasValue ? new[] { sphere, body.Value } : new[] { sphere };
+        }
     }
 
     // The game sets a grid's contact callback limit again when its body is made, its shape rebuilt or it turns static or

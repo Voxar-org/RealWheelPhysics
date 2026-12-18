@@ -33,8 +33,7 @@ namespace RealWheelPhysicsTests
 
         private sealed class Result { public float MaxChassisUp, MaxChassisRise, MaxWheelRise, Speed; }
 
-        // the game's sphere; the plugin's: the game's moved outward along the axle (WheelShape; the Wallaroo's axle stub is
-        // at the model's -Y, so +Y is outward); a doughnut fitted to the tyre
+        // the game's sphere; the plugin's: the game's moved to the tyre's centre (WheelShape); a doughnut fitted to the tyre
         public enum Tyre { GameSphere, PluginSphere, Doughnut }
 
         private Result Run(Tyre shape, float friction, bool drive, int seconds, int groundKind, float tow = 0f, int segments = 32, float restitution = 0.5f)
@@ -84,7 +83,7 @@ namespace RealWheelPhysicsTests
                     Vector3 pivotB = new Vector3(side * PivotX, PivotY, z);
                     Vector3 wheelOrigin = origin + pivotB - Vector3.Transform(WheelPivot, rotation) - new Vector3(0f, 0.3f, 0f);
                     float tyreCentre = (TyreAxleMin + TyreAxleMax) * 0.5f, halfWidth = (TyreAxleMax - TyreAxleMin) * 0.5f;
-                    HkShape tyre = shape == Tyre.PluginSphere ? WheelShape.TyreSphere(SphereRadius, WheelShape.SphereCentre(TyreAxleMin, TyreAxleMax, 1))
+                    HkShape tyre = shape == Tyre.PluginSphere ? WheelShape.TyreSphere(SphereRadius, WheelShape.SphereCentre(TyreAxleMin, TyreAxleMax))
                         : shape == Tyre.Doughnut ? (HkShape)new HkCylinderShape(new Vector3(0f, tyreCentre - 0.001f, 0f), new Vector3(0f, tyreCentre + 0.001f, 0f), TyreRadius - halfWidth, halfWidth)
                         : new HkSphereShape(SphereRadius);
                     var placed = new HkConvexTranslateShape((HkConvexShape)tyre, WheelCom, HkReferencePolicy.TakeOwnership);

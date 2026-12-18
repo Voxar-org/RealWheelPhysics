@@ -80,6 +80,8 @@ namespace RealWheelPhysics
             for (int i = 0; i < count; i++)
             {
                 var point = pair.GetContactPointPropertiesAt(i);
+                if (point.IsDisabled)
+                    continue; // switched off (Patches): nothing beside the tyre or on its body carries the wheel
                 if (point.IsNew)
                 {
                     complete = false;

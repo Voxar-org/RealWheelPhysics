@@ -17,6 +17,8 @@
     <Reference Include="HavokWrapper"><HintPath>$(GameBin64)/HavokWrapper.dll</HintPath></Reference>
     <Reference Include="VRage.Library"><HintPath>$(GameBin64)/VRage.Library.dll</HintPath></Reference>
     <Reference Include="VRage.Math"><HintPath>$(GameBin64)/VRage.Math.dll</HintPath></Reference>
+    <!-- HkGridShape.AddShapes takes a Span -->
+    <Reference Include="System.Memory"><HintPath>$(GameBin64)/System.Memory.dll</HintPath></Reference>
   </ItemGroup>
   <ItemGroup>
     <!-- the plugin's anti-spin arithmetic, exactly as the plugin compiles it -->

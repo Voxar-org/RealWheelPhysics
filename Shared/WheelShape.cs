@@ -8,37 +8,68 @@ namespace RealWheelPhysics
     // and lies from -0.16 to +0.50 along the axle, the model's Y). The vehicle sits 9 cm lower than its tyres show, its
     // wheels turn 13 % faster than the ground under them, and its track is 0.34 m narrower than its tyres.
     //
-    // Here the game's sphere keeps its radius and moves along the axle to a quarter of the tyre's width outside its
-    // centre (Outside). A real tyre's tread is flat: as a vehicle leans toward the outside of a turn, its loaded tyres
-    // bear on their outer edges, half the width out, and that is where it tips over; a sphere's contact stays under its
-    // centre however the wheel leans. A quarter lies between driving straight (the centre) and tipping (the edge). A
-    // sphere because Havok rolls spheres
-    // smoothly and every cylinder roughly: a doughnut (a cylinder of no length with a convex radius as wide as the
+    // Here the game's sphere keeps its radius and moves along the axle to the tyre's centre, so the vehicle's track is
+    // its tyres'. The sphere reaches past the tyre's outer face; contacts there that push the wheel sideways are
+    // switched off (BesideTyre). A sphere because Havok rolls spheres smoothly and every cylinder roughly: a doughnut (a cylinder of no length with a convex radius as wide as the
     // tyre) or a rounded cylinder bobs a rover on its suspension up to 0.09 m and drags it, on flat ground too, towed
     // without drive, at any number of the cylinder's virtual side segments (RoverTests).
+    //
+    // A sphere cannot fill a tyre: near its faces the tyre's rim lies outside it, and a character walks into it there. So
+    // a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width, a little smaller than the
+    // sphere so it stays off flat ground. Only characters touch it; its other contacts are switched off (Patches).
     internal static class WheelShape
     {
-        // share of the tyre's width the sphere sits outside the tyre's centre
-        internal const float Outside = 0.25f;
+        // the wheel's shapes in its grid shape, in this order: a contact's shape key names the shape in its low 4 bits
+        // (HkGridShape: key >> 4 picks the block's group of shapes, Havok.dll FUN_1803efe80; the group is the block's
+        // shapes in the order MyCubeBlockCollector.AddShapesCustom adds them)
+        internal const int SphereIndex = 0, BodyIndex = 1;
+        internal const uint ShapeKeyIndexMask = 0xF;
+
+        // the body's radius below the sphere's: it stays off flat ground, where the sphere carries the wheel
+        private const float BodyClearance = 0.02f;
+
+        // the body's rounding (Havok's usual convex radius), at most a quarter of the tyre's width
+        private const float BodyRounding = 0.05f;
+
+        // the tyre's body for characters: a cylinder from axleMin to axleMax along the axle (the model's Y), its radius
+        // the sphere's less BodyClearance; null when the tyre is too small for one
+        internal static HkShape? TyreBody(float sphereRadius, float axleMin, float axleMax)
+        {
+            float radius = sphereRadius - BodyClearance;
+            float rounding = System.Math.Min(BodyRounding, (axleMax - axleMin) / 4f);
+            if (radius <= rounding || rounding <= 0f)
+                return null;
+            return new HkCylinderShape(new Vector3(0f, axleMin + rounding, 0f), new Vector3(0f, axleMax - rounding, 0f), radius - rounding, rounding);
+        }
 
         // a sphere of the radius given, at centre along the axle (the model's Y), in model space
         internal static HkShape TyreSphere(float radius, float centre) =>
             new HkConvexTranslateShape(new HkSphereShape(radius), new Vector3(0f, centre, 0f), HkReferencePolicy.TakeOwnership);
 
-        // a contact pushing more along the axle than across it (its normal within 45 degrees of the axle) pushes the
-        // wheel sideways; one across it carries the wheel, as ground rising outward does under the tyre's outer edge
-        private const float SidewaysShare = 0.7071068f;
+        // a contact carries the wheel when it pushes it toward its suspension: its normal within 60 degrees of that way,
+        // as ground does under the tyre, also ground rising outward under its outer edge
+        private const float CarryShare = 0.5f;
 
         // whether a contact on the sphere is to be switched off: beyond the tyre's outer face, where the tyre is not, and
-        // pushing the wheel sideways (a rock, a wall or a block beside it; never the ground carrying it).
+        // not carrying the wheel (a rock, a wall or a block beside it, a character standing on it).
         // along: the contact point along the axle from the model's origin, signed outward; outerFace: the tyre's outer face
-        // the same way; axleShare: |the contact normal along the axle|
-        internal static bool BesideTyre(float along, float outerFace, float axleShare) =>
-            along > outerFace && axleShare > SidewaysShare;
+        // the same way; carry: the contact's push on the wheel (its normal toward the sphere's centre) along the way from
+        // the sphere's centre to its suspension, across the axle (CarryDirection)
+        internal static bool BesideTyre(float along, float outerFace, float carry) =>
+            along > outerFace && carry < CarryShare;
 
-        // where the sphere sits along the axle: Outside of the tyre's width from its centre, away from the vehicle
-        // (outward: +1 or -1 along the model's Y; 0 leaves it at the centre)
-        internal static float SphereCentre(float axleMin, float axleMax, int outward) =>
-            (axleMin + axleMax) * 0.5f + outward * Outside * (axleMax - axleMin);
+        // the share of a contact's push that carries the wheel: normal (either sign, as Havok gives it) turned toward the
+        // sphere's centre, along toSuspension (from the sphere's centre to the suspension) with the axle taken out
+        internal static float Carry(Vector3 normal, Vector3 point, Vector3 sphereCentre, Vector3 toSuspension, Vector3 axle)
+        {
+            if (Vector3.Dot(normal, sphereCentre - point) < 0f)
+                normal = -normal;
+            Vector3 up = toSuspension - axle * Vector3.Dot(toSuspension, axle);
+            float length = up.Length();
+            return length > 0f ? Vector3.Dot(normal, up / length) : 1f; // no direction: counts as carrying, kept
+        }
+
+        // where the sphere sits along the axle: the middle of the tyre
+        internal static float SphereCentre(float axleMin, float axleMax) => (axleMin + axleMax) * 0.5f;
     }
 }

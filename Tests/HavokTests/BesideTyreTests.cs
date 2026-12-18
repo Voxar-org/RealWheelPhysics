@@ -19,7 +19,7 @@ namespace RealWheelPhysicsTests
 
         private static HkRigidBody AddWheel(HkWorld world, Vector3 position)
         {
-            var shape = WheelShape.TyreSphere(Radius, WheelShape.SphereCentre(AxleMin, AxleMax, 1));
+            var shape = WheelShape.TyreSphere(Radius, WheelShape.SphereCentre(AxleMin, AxleMax));
             var info = new HkRigidBodyCinfo
             {
                 Shape = shape,
@@ -37,14 +37,17 @@ namespace RealWheelPhysicsTests
             return wheel;
         }
 
-        // as the plugin: the contact point along the wheel's axle (its own Y), signed outward, against the tyre's face
+        // as the plugin: the contact point along the wheel's axle (its own Y), signed outward, against the tyre's face, and
+        // its push on the wheel toward the suspension (straight up here: the wheel hangs under it)
         private static void SwitchOffBesideTyre(HkRigidBody wheel, ref HkContactPointEvent e, ref int switchedOff)
         {
             Matrix m = wheel.GetRigidBodyMatrix();
             Vector3 axle = m.Up;
-            float along = Vector3.Dot(e.ContactPoint.Position - m.Translation, axle);
-            float axleShare = System.Math.Abs(Vector3.Dot(e.ContactPoint.Normal, axle));
-            if (WheelShape.BesideTyre(along, AxleMax, axleShare))
+            Vector3 point = e.ContactPoint.Position;
+            float along = Vector3.Dot(point - m.Translation, axle);
+            Vector3 centre = m.Translation + axle * WheelShape.SphereCentre(AxleMin, AxleMax);
+            float carry = WheelShape.Carry(e.ContactPoint.Normal, point, centre, Vector3.UnitY, axle);
+            if (WheelShape.BesideTyre(along, AxleMax, carry))
             {
                 var properties = e.ContactProperties;
                 properties.IsDisabled = true;
@@ -52,13 +55,49 @@ namespace RealWheelPhysicsTests
             }
         }
 
-        // Ground rising outward at 30 degrees touches the sphere beyond the tyre's face (its centre 0.333 out, the contact
-        // another 0.67 x sin 30 = 0.335): that contact carries the wheel and stays.
+        // Something on top of the sphere past the tyre's face (a character standing there) pushes the wheel down: switched
+        // off, it falls through.
+        [Fact]
+        public void BoxOnTheOverhangFallsThrough()
+        {
+            var world = Havok.CreateWorld();
+            world.AddRigidBody(new HkRigidBody(new HkRigidBodyCinfo
+            {
+                Shape = new HkBoxShape(new Vector3(50f, 0.5f, 50f)), MotionType = HkMotionType.Fixed, Position = new Vector3(0f, -0.5f, 0f),
+            }));
+            int switchedOff = 0;
+            var wheel = AddWheel(world, new Vector3(0f, Radius + BoxRounding, 0f));
+            wheel.ContactPointCallback += (ref HkContactPointEvent e) => SwitchOffBesideTyre(wheel, ref e, ref switchedOff);
+            // a 20 cm box standing like a character (it cannot tip, and grips). Its flat bottom meets the sphere at its inner
+            // edge, 0.13 inside its centre (half its width and its rounding): at 0.57, past the tyre's face (0.497), where
+            // the sphere leans 37 degrees (0.40 from its centre at 0.169). That contact pushes the wheel down, and less along
+            // the axle than across it.
+            var boxShape = new HkBoxShape(new Vector3(0.1f, 0.1f, 0.1f));
+            var boxInfo = new HkRigidBodyCinfo
+            {
+                Shape = boxShape, MotionType = HkMotionType.Box_Inertia, QualityType = HkCollidableQualityType.Moving,
+                Position = new Vector3(0.70f, 1.6f, 0f), Friction = 2f,
+            };
+            boxInfo.ComputeShapeMass(boxShape, 80f);
+            var box = new HkRigidBody(boxInfo);
+            world.AddRigidBody(box);
+            var upright = Matrix.Identity * 1e-9f;
+            upright.M44 = 1f;
+            box.InverseInertiaTensor = upright;
+            for (int i = 0; i < 120; i++)
+                Havok.StepWorld(world, false);
+            output.WriteLine($"box {box.Position} wheel {wheel.Position} switched off {switchedOff}");
+            Assert.True(box.Position.Y < 0.5f, $"the box rests at {box.Position.Y}");
+            Assert.InRange(wheel.Position.Y, Radius + BoxRounding - 0.01f, Radius + BoxRounding + 0.01f);
+        }
+
+        // Ground rising outward at 40 degrees touches the sphere beyond the tyre's face at 0.497 (its centre 0.169 out, the
+        // contact another 0.67 x sin 40 = 0.43): that contact carries the wheel and stays.
         [Fact]
         public void GroundRisingOutwardStillCarriesTheWheel()
         {
             var world = Havok.CreateWorld();
-            float slope = MathHelper.ToRadians(30f);
+            float slope = MathHelper.ToRadians(40f);
             var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, slope); // its top rises toward +X
             Vector3 normal = Vector3.Transform(Vector3.UnitY, rotation);
             world.AddRigidBody(new HkRigidBody(new HkRigidBodyCinfo
@@ -67,8 +106,8 @@ namespace RealWheelPhysicsTests
                 Position = -normal * 0.5f, Friction = 1f,
             }));
             int switchedOff = 0;
-            // the sphere's centre (0.333 out along the axle, world +X) placed on the slope
-            Vector3 centreOffset = Vector3.UnitX * WheelShape.SphereCentre(AxleMin, AxleMax, 1);
+            // the sphere's centre (0.169 out along the axle, world +X) placed on the slope
+            Vector3 centreOffset = Vector3.UnitX * WheelShape.SphereCentre(AxleMin, AxleMax);
             var wheel = AddWheel(world, normal * (Radius + BoxRounding + 0.02f) - centreOffset);
             wheel.ContactPointCallback += (ref HkContactPointEvent e) => SwitchOffBesideTyre(wheel, ref e, ref switchedOff);
             float lowest = float.MaxValue;
@@ -76,7 +115,7 @@ namespace RealWheelPhysicsTests
             {
                 Havok.StepWorld(world, false);
                 Matrix m = wheel.GetRigidBodyMatrix();
-                Vector3 centre = m.Translation + m.Up * WheelShape.SphereCentre(AxleMin, AxleMax, 1);
+                Vector3 centre = m.Translation + m.Up * WheelShape.SphereCentre(AxleMin, AxleMax);
                 lowest = System.Math.Min(lowest, Vector3.Dot(centre, normal));
             }
             output.WriteLine($"lowest centre over the slope {lowest} switched off {switchedOff}");
@@ -91,7 +130,7 @@ namespace RealWheelPhysicsTests
             {
                 Shape = new HkBoxShape(new Vector3(50f, 0.5f, 50f)), MotionType = HkMotionType.Fixed, Position = new Vector3(0f, -0.5f, 0f),
             }));
-            // a wall 0.2 m beyond the tyre's outer face, inside the sphere's reach (its centre at 0.333, radius 0.67)
+            // a wall 0.2 m beyond the tyre's outer face, inside the sphere's reach (its centre at 0.169, radius 0.67)
             const float wallFace = AxleMax + 0.2f;
             world.AddRigidBody(new HkRigidBody(new HkRigidBodyCinfo
             {

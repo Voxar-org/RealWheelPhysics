@@ -43,8 +43,8 @@ namespace RealWheelPhysicsTests
                 Friction = friction, // the bodies carry it too: a tyre whose contacts never call back gets Havok's mix
             });
             world.AddRigidBody(ground);
-            // the game's sphere (radius 0.67) moved outward along the axle (WheelShape): the Wallaroo's tyre lies -0.159 to +0.497 along it (model Y), its axle stub at -Y
-            HkShape shape = pluginSphere ? WheelShape.TyreSphere(WheelRadius, WheelShape.SphereCentre(TyreAxleMin, TyreAxleMax, 1)) : (HkShape)new HkSphereShape(WheelRadius);
+            // the game's sphere (radius 0.67) moved to the tyre's centre (WheelShape): the Wallaroo's tyre lies -0.159 to +0.497 along the axle (model Y)
+            HkShape shape = pluginSphere ? WheelShape.TyreSphere(WheelRadius, WheelShape.SphereCentre(TyreAxleMin, TyreAxleMax)) : (HkShape)new HkSphereShape(WheelRadius);
             var info = new HkRigidBodyCinfo
             {
                 Shape = shape,

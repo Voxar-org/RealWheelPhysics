@@ -8,9 +8,9 @@ rock slopes or spin their wheels on the spot.
   manages about 1. A rover sliding sideways in a turn then stops dead on one tyre, pivots over it and is thrown into the
   air. Here the same setting ends at 1.0, so ice (0.15) is slippery and rock (1.0) is not.
 - **The drive pushes as hard as each tyre grips.** Anti-spin can be switched off per wheel in its suspension's terminal.
-- **Rovers keep their balance.** The game's wheel collision spheres sit inboard of the tyres, so a rover's track is
-  narrower than its tyres and it tips easily. Here they keep the game's size and move outward, a quarter of the tyre's
-  width past its centre: a real tyre leaning into a turn bears on its outer edge.
+- **Wheels collide at their tyres' centres.** The game's collision spheres sit inboard of the tyres, so a rover's track
+  is narrower than its tyres and it tips easily. Here they keep the game's size and move to the tyres' real track
+  width.
 
 ## Install
 
@@ -53,13 +53,14 @@ reaches the server in multiplayer.
   gets the game's drive, but never turns faster than 0.5 m/s over its ground speed. Wheels report their contacts every
   4 frames for this; the game's own contact handling (dust, trails, sounds) still gets only its 2 callbacks per
   contact point.
-- Wheel collision moved outward: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
-  the axle to a quarter of the tyre's width outside the tyre's centre, away from the axle stub that joins the
-  suspension (both read from the model's vertices). A real tyre's tread is flat: leaning toward the outside of a turn
-  it bears on its outer edge, half the width out, where the vehicle tips over; a sphere's contact stays under its
-  centre however the wheel leans, and a quarter lies between driving straight and tipping. The sphere reaches past the
-  tyre's outer face; there, where the tyre is not, contacts that push the wheel sideways (rocks, walls, blocks beside
-  it) are switched off. Contacts that carry the wheel stay, so ground rising outward still holds it up. A sphere and
+- Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
+  the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's outer face (the
+  side away from the axle stub that joins the suspension); there, where the tyre is not, every contact that does not
+  carry the wheel toward its suspension is switched off: rocks, walls and blocks beside it, a character standing on it.
+  Ground rising outward still holds it up.
+- A body for characters: a sphere cannot fill a tyre, and near its faces a character walked into the tyre's rim. Each
+  wheel also gets a cylinder across the tyre's width, 2 cm smaller than the sphere so it stays off flat ground. Only
+  characters touch it; its other contacts are switched off. A contact's shape key names the shape it touched. A sphere and
   not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a
   rover on cylinders bobs.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an
@@ -110,12 +111,14 @@ dotnet test Tests/HavokTests -c Release
   ice, also multithreaded, also with contacts the game had silenced), and climbs 20° at g (µ cos 20° − sin 20°).
 - The plugin's sphere pushes the same and slides sideways over unwelded triangle edges at 15 and 30 m/s without being
   lifted.
-- A wall beside the tyre, within the sphere's reach past the tyre's outer face, does not touch the wheel; ground rising
-  outward at 30°, which touches the sphere past that face, still carries it.
+- A wall beside the tyre, within the sphere's reach past the tyre's outer face, does not touch the wheel; a box standing
+  on the sphere past that face falls through; ground rising outward at 40°, which touches the sphere past that face,
+  still carries it.
+- In the game's grid shape a contact's shape key names which of a block's shapes it touched.
 - A whole Wallaroo (its measured masses, inertias, suspension, restitution and wheel response modifier) bobs on
-  cylinders and rolls flat on spheres. Driven on the plugin's spheres over triangles it stays on its line and down, on
-  ice and on rock. (With the spheres at the tyres' centres it drifted off its line on rock at speed; cause not
-  found.)
+  cylinders and rolls flat on spheres. Driven on the plugin's spheres over triangles it stays down on ice; on rock it
+  drifts off its line at speed with nobody steering and a wheel lifts a few centimetres. That test fails, cause not
+  found. (With the spheres a quarter tyre width further out it passed.)
 - A braked tyre keeps its grip on 20°.
 - The list that brings wheels to a switched mode a few at a time.
 

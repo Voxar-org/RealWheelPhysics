@@ -22,7 +22,7 @@ namespace RealWheelPhysics
         internal readonly float Radius;            // drawn, about the axle
         internal readonly float AxleMin, AxleMax;  // the tread's extent along the axle, model Y
         // away from the vehicle along the model's Y: +1 or -1, the end without the axle stub (it joins the suspension);
-        // 0 when neither end is clearly the stub
+        // 0 when neither end is clearly the stub. It names the tyre's outer face (BesideTyre).
         internal readonly int Outward;
 
         internal float AxleCentre => (AxleMin + AxleMax) / 2f;
