@@ -8,7 +8,7 @@ using VRage.FileSystem;
 namespace WheelFriction
 {
     // The tuning a player can change in the settings window, kept in WheelFriction.cfg in the game's user data. It acts
-    // on wheels only: the friction of voxel materials and blocks under a wheel, and the anti-spin. Contact callbacks
+    // on wheels only: the friction of voxel materials and blocks under a wheel. Contact callbacks
     // read it from Havok's threads, so a change swaps the whole table instead of writing into it.
     internal static class Settings
     {
@@ -16,10 +16,9 @@ namespace WheelFriction
         // lie within 0.15-1.0
         internal const float MinFriction = 0f, MaxFriction = 1.5f;
 
-        private const string BlocksKey = "#blocks", AntiSpinKey = "#antispin";
+        private const string BlocksKey = "#blocks";
 
         private static volatile Dictionary<string, float> materials = new Dictionary<string, float>();
-        internal static volatile bool AntiSpin = true;
         internal static volatile float BlockFriction = 1f;
 
         private static string Path => System.IO.Path.Combine(MyFileSystem.UserDataPath, "WheelFriction.cfg");
@@ -44,7 +43,6 @@ namespace WheelFriction
         {
             materials = new Dictionary<string, float>();
             BlockFriction = 1f;
-            AntiSpin = true;
         }
 
         private static float Clamp(float value) => Math.Max(MinFriction, Math.Min(MaxFriction, value));
@@ -62,9 +60,7 @@ namespace WheelFriction
                     if (eq <= 0)
                         continue;
                     string key = line.Substring(0, eq).Trim(), text = line.Substring(eq + 1).Trim();
-                    if (key == AntiSpinKey)
-                        AntiSpin = text != "0";
-                    else if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
+                    if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float value))
                     {
                         if (key == BlocksKey)
                             BlockFriction = Clamp(value);
@@ -84,7 +80,6 @@ namespace WheelFriction
         {
             var lines = new List<string>
             {
-                AntiSpinKey + "=" + (AntiSpin ? "1" : "0"),
                 BlocksKey + "=" + BlockFriction.ToString(CultureInfo.InvariantCulture),
             };
             foreach (var pair in materials)

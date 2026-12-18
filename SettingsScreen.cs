@@ -9,7 +9,7 @@ using VRageMath;
 
 namespace WheelFriction
 {
-    // The settings window: anti-spin, friction on blocks, and the friction of every voxel material, each with the game's
+    // The settings window: friction on blocks and the friction of every voxel material, each with the game's
     // value beside it. Changes act at once; the window saves them when it closes.
     internal sealed class SettingsScreen : MyGuiScreenBase
     {
@@ -21,15 +21,7 @@ namespace WheelFriction
             CloseButtonEnabled = true;
             AddCaption("Wheel Friction");
 
-            float top = -Height / 2f + 0.1f;
-            // the state set after the box is built, as the game's option screens do: the constructor stores it without
-            // drawing it
-            var antiSpin = new MyGuiControlCheckbox(new Vector2(-Width / 2f + 0.05f, top));
-            antiSpin.IsChecked = Settings.AntiSpin;
-            antiSpin.IsCheckedChanged += box => Settings.AntiSpin = box.IsChecked;
-            Controls.Add(antiSpin);
-            Controls.Add(new MyGuiControlLabel(new Vector2(-Width / 2f + 0.075f, top), text: "Anti-spin"));
-
+            float top = -Height / 2f + 0.06f;
             var list = new MyGuiControlList(new Vector2(0f, top + 0.04f + (Height - 0.24f) / 2f), new Vector2(Width - 0.06f, Height - 0.24f));
             list.Controls.Add(Row("Blocks", 1f, () => Settings.BlockFriction, v => Settings.BlockFriction = v));
             var materials = MyDefinitionManager.Static.GetVoxelMaterialDefinitions()
@@ -42,8 +34,6 @@ namespace WheelFriction
                     () => Settings.MaterialFriction(id, game), v => Settings.SetMaterial(id, Math.Abs(v - game) < 0.005f ? (float?)null : v)));
             }
             Controls.Add(list);
-            // the list, not the checkbox, starts with the focus: a focused checkbox is drawn the other way round
-            FocusedControl = list;
 
             Controls.Add(new MyGuiControlButton(new Vector2(0f, Height / 2f - 0.05f), text: new StringBuilder("Game values"),
                 onButtonClick: _ => { Settings.ResetAll(); CloseScreen(); MyGuiSandbox.AddScreen(new SettingsScreen()); }));

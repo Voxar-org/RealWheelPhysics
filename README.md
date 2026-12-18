@@ -21,7 +21,9 @@ Restitution, braking and the game's sideways help (`MyWheel.SteeringLogic`) are 
 
 ## Settings
 
-Pulsar's settings button on the plugin, or `/wheelfriction` in chat, opens a window: anti-spin on or off (off: the game's own drive), the friction wheels get on blocks, and the friction wheels get on each voxel material, each with the game's value beside it (0–1.5). Changes act at once and are saved to `WheelFriction.cfg` in the game's user data when the window closes. They act on wheels only, and on this computer only: in multiplayer the server and every client have their own.
+`/wheelfriction` in chat (or Pulsar's settings button, when the plugin is loaded through Pulsar) opens a window: the friction wheels get on blocks, and the friction wheels get on each voxel material, each with the game's value beside it (0–1.5). Changes act at once and are saved to `WheelFriction.cfg` in the game's user data when the window closes. They act on wheels only, and on this computer only: in multiplayer the server and every client have their own.
+
+Anti-spin is a switch on each suspension block's terminal (off: that wheel gets the game's own drive). It is kept in the block's Custom Data as `[WheelFriction]` `AntiSpin=false`, because the game saves Custom Data with the world and blueprints and syncs it in multiplayer; on when the section is missing.
 
 ## Build and load
 
@@ -31,7 +33,7 @@ dotnet build -c Release -p:GameBin64="D:/SteamLibrary/steamapps/common/SpaceEngi
 
 In Pulsar, add `bin/Release/net48` as a development folder in the plugin sources menu, enable **WheelFriction** and restart the game. Pulsar supplies Harmony.
 
-In multiplayer the server and every client need it: both simulate the rovers.
+In multiplayer the server and every client need it: both simulate the rovers. A plugin is not handed out by the server like a mod: each player and the server install it themselves.
 
 ## Havok tests
 

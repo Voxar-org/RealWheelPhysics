@@ -1,0 +1,78 @@
+using System.Runtime.CompilerServices;
+using Sandbox.Game.Entities.Cube;
+using Sandbox.ModAPI;
+using Sandbox.ModAPI.Interfaces.Terminal;
+using VRage.Game.ModAPI.Ingame.Utilities;
+using VRage.Utils;
+
+namespace WheelFriction
+{
+    // Anti-spin per wheel: a switch in each suspension block's terminal. Its value lives in the block's Custom Data, in
+    // an INI section ([WheelFriction] AntiSpin=false; on when missing), because the game saves Custom Data with the world
+    // and blueprints and syncs it in multiplayer; a plugin cannot store per-block values otherwise without a mod
+    // (MyModStorageComponent saves only storage IDs a mod's definition registers, and does not sync).
+    internal static class AntiSpinSwitch
+    {
+        private const string Section = "WheelFriction", Key = "AntiSpin";
+
+        // Custom Data parsed once per change: the drive asks every frame
+        private sealed class Cached { public string Data; public bool On = true; }
+        private static readonly ConditionalWeakTable<MyMotorSuspension, Cached> Cache = new ConditionalWeakTable<MyMotorSuspension, Cached>();
+
+        private static bool controlsAdded;
+
+        internal static bool IsOn(MyMotorSuspension suspension)
+        {
+            string data = suspension.CustomData;
+            var cached = Cache.GetValue(suspension, _ => new Cached());
+            if (!ReferenceEquals(data, cached.Data))
+            {
+                cached.Data = data;
+                cached.On = Read(data);
+            }
+            return cached.On;
+        }
+
+        private static bool Read(string data)
+        {
+            if (string.IsNullOrEmpty(data) || !data.Contains("[" + Section + "]"))
+                return true;
+            var ini = new MyIni();
+            return !ini.TryParse(data) || ini.Get(Section, Key).ToBoolean(true);
+        }
+
+        private static void Write(IMyTerminalBlock block, bool on)
+        {
+            var ini = new MyIni();
+            string data = block.CustomData ?? "";
+            if (!ini.TryParse(data))
+                return; // Custom Data that is not INI is someone else's: left alone
+            if (on)
+                ini.Delete(Section, Key);
+            else
+                ini.Set(Section, Key, false);
+            var keys = new System.Collections.Generic.List<MyIniKey>();
+            ini.GetKeys(Section, keys);
+            if (keys.Count == 0)
+                ini.DeleteSection(Section);
+            block.CustomData = ini.ToString();
+        }
+
+        // the terminal switch, once per game run: the game keeps added controls across sessions
+        internal static void AddControls()
+        {
+            if (controlsAdded || MyAPIGateway.TerminalControls == null)
+                return;
+            controlsAdded = true;
+            var control = MyAPIGateway.TerminalControls.CreateControl<IMyTerminalControlOnOffSwitch, IMyMotorSuspension>("WheelFriction_AntiSpin");
+            control.Title = MyStringId.GetOrCompute("Anti-spin");
+            control.Tooltip = MyStringId.GetOrCompute("Limits the drive to the grip the tyre has (WheelFriction plugin)");
+            control.OnText = MyStringId.GetOrCompute("On");
+            control.OffText = MyStringId.GetOrCompute("Off");
+            control.Getter = block => block is MyMotorSuspension suspension && IsOn(suspension);
+            control.Setter = (block, on) => Write(block, on);
+            control.SupportsMultipleBlocks = true;
+            MyAPIGateway.TerminalControls.AddControl<IMyMotorSuspension>(control);
+        }
+    }
+}

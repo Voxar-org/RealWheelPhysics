@@ -31,6 +31,7 @@ namespace WheelFriction
                 chatHooked = false;
                 return;
             }
+            AntiSpinSwitch.AddControls();
             if (chatHooked)
                 return;
             utilities.MessageEntered += OnMessage;
