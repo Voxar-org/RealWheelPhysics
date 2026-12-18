@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Havok;
 using VRageMath;
 
-namespace WheelFriction
+namespace RealWheelPhysics
 {
     // The tyre's push on the ground, shared by the plugin and the Havok tests.
     //

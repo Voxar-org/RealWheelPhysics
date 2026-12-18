@@ -9,7 +9,7 @@ using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.World;
 using Sandbox.ModAPI;
 
-namespace WheelFriction
+namespace RealWheelPhysics
 {
     // The switch between the plugin's wheels and the game's own (Settings.Enabled). Every patch checks it, so new wheels
     // and new contacts follow it at once. What a wheel keeps from before is brought to the new mode here, a few wheels a
@@ -113,7 +113,7 @@ namespace WheelFriction
             string error = Settings.TrySave();
             if (Game.IsDedicated)
                 return;
-            MyAPIGateway.Utilities?.ShowNotification(enabled ? "Wheel physics: WheelFriction" : "Wheel physics: game", 2000, "White");
+            MyAPIGateway.Utilities?.ShowNotification(enabled ? "Wheel physics: Real Wheel Physics" : "Wheel physics: game", 2000, "White");
             if (error != null)
                 MyAPIGateway.Utilities?.ShowNotification("Wheel Friction settings not saved: " + error, 5000, "Red");
         }

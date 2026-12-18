@@ -18,7 +18,7 @@ using VRage.Game.Models;
 using VRage.Utils;
 using VRageMath;
 
-namespace WheelFriction
+namespace RealWheelPhysics
 {
     // A wheel is rubber: its friction against a surface is rubber x surface, and only the surface changes.
     // The game makes the wheel's own factor 0.087-35 (MyMotorSuspension.PropagateFriction), so a wheel at friction 0.8

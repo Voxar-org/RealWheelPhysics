@@ -10,7 +10,7 @@ using VRage.Input;
 using VRage.Utils;
 using VRageMath;
 
-namespace WheelFriction
+namespace RealWheelPhysics.Client
 {
     // The settings window: the game's own wheel physics instead of the plugin's and the key that switches it, friction
     // on blocks and the friction of
@@ -47,7 +47,7 @@ namespace WheelFriction
                 onButtonClick: _ => { Settings.ResetAll(); CloseScreen(); MyGuiSandbox.AddScreen(new SettingsScreen()); }));
         }
 
-        public override string GetFriendlyName() => "WheelFrictionSettings";
+        public override string GetFriendlyName() => "RealWheelPhysicsSettings";
 
         // columns from the row's left edge: name, slider, value
         private const float NameWidth = 0.25f, SliderWidth = 0.15f, Gap = 0.01f;

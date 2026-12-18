@@ -1,0 +1,38 @@
+<?xml version="1.0"?>
+<PluginData xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+
+    <!-- The ID of the plugin, never change this -->
+    <Id>CF9AAFAE-A1F5-4F7B-8174-994F572ABE00</Id>
+
+    <!-- GitHub repository ID -->
+    <RepoId>TODO-github-account/RealWheelPhysics</RepoId>
+
+    <FriendlyName>Real Wheel Physics</FriendlyName>
+
+    <Author>Voxar</Author>
+
+    <Tooltip>Wheels grip like rubber tyres: no more launches on ice, slides on rock or spinning wheels</Tooltip>
+
+    <Description>Wheels grip like rubber tyres. Rovers no longer fly off flat ice for no reason, slide down rock slopes or spin their wheels on the spot.
+
+- Friction is rubber times the ground: ice 0.15, rock 1.0, instead of the game's up to 35 times that.
+- The drive pushes as hard as each tyre grips. Anti-spin can be switched off per wheel in its suspension's terminal.
+- Wheels collide as spheres the size of their tyres, at the tyres' real track width.
+
+Settings: type /realwheelphysics in chat, or use Pulsar's settings button. There you set the friction of each voxel material and of blocks, and the key that switches between this plugin's wheels and the game's own, to compare. The key is the one right of L by default.
+
+Multiplayer: the server needs the Real Wheel Physics server plugin as well, and every player needs this one.</Description>
+
+    <!-- Only the source code in these folders is compiled -->
+    <SourceDirectories>
+        <Directory>ClientPlugin</Directory>
+        <Directory>Shared</Directory>
+    </SourceDirectories>
+
+    <!-- Tested on .NET Framework only (Legacy) -->
+    <Runtimes>CLR</Runtimes>
+
+    <!-- The current plugin version's commit hash -->
+    <Commit>TODO Git commit hash</Commit>
+
+</PluginData>

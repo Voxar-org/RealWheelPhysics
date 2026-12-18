@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<PluginData xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="GitHubPlugin">
+
+    <!-- The ID of the plugin, never change this -->
+    <Id>BF4D582F-D675-4B44-A54E-F76ABEF74311</Id>
+
+    <!-- GitHub repository ID -->
+    <RepoId>TODO-github-account/RealWheelPhysics</RepoId>
+
+    <FriendlyName>Real Wheel Physics</FriendlyName>
+
+    <Author>Voxar</Author>
+
+    <Tooltip>Server part of Real Wheel Physics: wheels grip like rubber tyres</Tooltip>
+
+    <Description>The server part of Real Wheel Physics: wheels grip like rubber tyres, and rovers no longer fly off flat ice, slide down rock slopes or spin their wheels on the spot.
+
+The server simulates every vehicle, so it needs this plugin, and every player needs the Real Wheel Physics client plugin.
+
+Settings: Storage/RealWheelPhysics.cfg in the server's user data, in the format the client's settings window saves.</Description>
+
+    <!-- Only the source code in these folders is compiled -->
+    <SourceDirectories>
+        <Directory>ServerPlugin</Directory>
+        <Directory>Shared</Directory>
+    </SourceDirectories>
+
+    <!-- Tested on .NET Framework only (Legacy) -->
+    <Runtimes>CLR</Runtimes>
+
+    <!-- The current plugin version's commit hash -->
+    <Commit>TODO Git commit hash</Commit>
+
+</PluginData>

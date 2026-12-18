@@ -1,55 +1,109 @@
-# Wheel Friction
+# Real Wheel Physics
 
-A client and server plugin for Space Engineers 1 (Pulsar, .NET Framework). Rover wheels grip the ground like rubber: the grip is the wheel's friction times the surface's friction, so ice is slippery and rock is not.
+A Space Engineers 1 plugin: wheels grip like rubber tyres. Rovers no longer fly off flat ice for no reason, slide down
+rock slopes or spin their wheels on the spot.
 
-## Why
+- **Friction is rubber times the ground.** The game turns a suspension's Friction setting into a wheel friction of up to
+  35 and multiplies it by the ground's: at 80 % a tyre grips ice with about 5 and rock with about 34, where rubber
+  manages about 1. A rover sliding sideways in a turn then stops dead on one tyre, pivots over it and is thrown into the
+  air. Here the same setting ends at 1.0, so ice (0.15) is slippery and rock (1.0) is not.
+- **The drive pushes as hard as each tyre grips.** Anti-spin can be switched off per wheel in its suspension's terminal.
+- **Wheels collide as spheres the size of their tyres**, at the tyres' real track width. The game's are smaller and sit
+  inboard, so rovers sit low, tip easily and their wheels turn faster than the ground.
 
-The game turns the suspension's Friction setting into a wheel friction of 0.087 to 35 and multiplies it by the surface. At 80 % a wheel grips ice with about 5 and rock with about 34, where rubber manages about 1. When a rover slides sideways in a turn, a tyre with that much grip stops dead, the rover pivots over it and is thrown into the air. Slow contacts also skip the surface friction altogether.
+## Install
 
-## What it changes
-
-- The suspension's Friction curve keeps its shape but ends at 1.0 instead of 35. Braking still doubles it.
-- Every contact point between a wheel on a suspension and voxels gets wheel friction times the voxel material's friction, also the ones the game never handles: slow ones, and the points beyond the two callbacks a wheel gets each step. The game leaves those at Havok's mix of the two bodies.
-- Traction: the game drives a wheel with a spin far stronger than a tyre grips and leaves the push to Havok's friction, which breaks on voxel ground. Voxel ground is a mesh of 1 m triangles without welding, and on it a wheel held upright by its suspension spins at a drive that flat ground carries whole, and moves nothing. On the ground the plugin turns the drive into the tyre's push itself: the drive at the tyre's radius, at most what its ground contacts hold (friction × normal impulse of the last solve), less what Havok's own friction pushed in the last step, as an impulse at the wheel's centre, along the ground (the contact normals weighted by what they carry), and turns the wheel to roll with the ground. A wheel without a ground reading (in the air, or for the few frames after it touches down) gets the game's drive, but never turns faster than 0.5 m/s over its ground speed. Wheels report their contacts every 4 frames for this: the game's limit of 2 callbacks per contact point is lifted as a suspension wheel enters the world and again whenever the game sets it (a new body, a shape rebuild), and the game's own contact handling (dust, trails, sounds) still gets only its 2.
-- Tyre-sized wheels: a suspension wheel collides as its model's sphere, which is smaller than the tyre and sits inboard of it (the Wallaroo's: 0.67 m against a 0.76 m tyre, its centre 0.17 m inboard). The vehicle sits lower than its tyres show, its wheels turn 13 % faster than the ground, and its track is narrower than its tyres, so rovers tip easily. In the vehicle's physics shape each such wheel gets a sphere fitted to its tyre, read from the model's vertices: the tyre's radius less 5 cm (voxel ground collides 5 cm above the surface drawn) at the tyre's centre. A sphere, not a doughnut: Havok rolls a cylinder on ever new contact points (its rim is a ring of virtual corners), and the game's wheel restitution bounces each one; a rover on doughnuts bobs on its suspension. The model's own sphere stays for the game's check whether a new wheel fits.
-- Debug draw: the game's physics debug draw shows spheres and cylinders on top of the models, at the size that collides.
-- No dust on ice: the game throws up its snow dust (`WheelDust_Snow`) wherever a wheel touches ice.
-
-- Rubber on blocks: the game gives a wheel on an armor block its friction × 0.07, made for its 0–35 scale (up to 2.45); on rubber's 0–1 that would be 0.07, like ice. A wheel on any block gets its own friction instead, rubber × a block surface of 1.
-
-Restitution, braking and the game's sideways help (`MyWheel.SteeringLogic`) are unchanged.
+- Players: enable **Real Wheel Physics** in Pulsar's plugin list.
+- Servers: enable the **Real Wheel Physics** server plugin in Magnetar. In multiplayer the server simulates every
+  vehicle, so it needs the plugin as well, and every player needs the client one. Without it on the server, the
+  server's wheels and the players' disagree.
 
 ## Settings
 
-`/wheelfriction` in chat (or Pulsar's settings button, when the plugin is loaded through Pulsar) opens a window: Game wheel physics, the friction wheels get on blocks, and the friction wheels get on each voxel material, each with the game's value beside it (0–1.5). Changes act at once and are saved to `WheelFriction.cfg` in the game's user data when the window closes. They act on wheels only, and on this computer only: in multiplayer the server and every client have their own.
+Type `/realwheelphysics` in chat, or use Pulsar's settings button:
 
-Game wheel physics, or the switch key in the game (alone, not in a menu or the chat), switches every change above off and on, to compare. A notice says which is on. Wheels already in the world follow at once, the player's own vehicle in the same frame and others 4 a frame: each gets its friction again from the game, its callback limit back (the game's 2, or lifted), and its block shape rebuilt (the game's sphere or the tyre-sized one), which also replaces its contacts and the friction the plugin set on them. A rebuild while driving gives the wheel new contact points, which the game's restitution of 0.5 can bounce (not measured). The debug draw stays in both. The switch is saved with the settings. The switch key is the one right of L (' on a US keyboard, Ä on a Swedish one) unless changed in the window (Switch key: click, then press a key; Escape keeps the old one): every letter is a game control (F is Use, which leaves the cockpit), the game uses F2 and F11 with Shift, Ctrl or Alt, and Rich HUD takes F1 and F2.
+- **Game wheel physics**: switches between this plugin's wheels and the game's own, to compare.
+- **Switch key**: the key that does the same in the game, pressed on its own (not in a menu or the chat). By default
+  the key right of L (' on a US keyboard, Ä on a Swedish one), which neither the game nor Rich HUD uses. Click the
+  button, then press a key; Escape keeps the old one.
+- **Blocks** and every **voxel material**: the friction a tyre gets on it, with the game's value beside it (0 to 1.5).
 
-Anti-spin is a switch on each suspension block's terminal (off: that wheel gets the game's own drive). It is kept in the block's Custom Data as `[WheelFriction]` `AntiSpin=false`, because the game saves Custom Data with the world and blueprints and syncs it in multiplayer; on when the section is missing.
+Changes act at once and are saved to `Storage/RealWheelPhysics.cfg` in the game's user data when the window closes. A
+server reads the same file from its own user data; write it there by hand or copy it from a client.
 
-## Build and load
+**Anti-spin** is an On/Off switch in each suspension's terminal. Off gives that wheel the game's own drive. It is kept
+in the block's Custom Data (`[RealWheelPhysics]` `AntiSpin=false`), so it is saved with the world and blueprints and
+reaches the server in multiplayer.
+
+## What it changes, in detail
+
+- The suspension's Friction curve keeps its shape but ends at 1.0 instead of 35. Braking still doubles it.
+- Every contact point between a suspension wheel and the ground gets wheel friction times the ground's friction: the
+  voxel material's, or 1 for blocks. The game gives a wheel on an armor block its friction × 0.07, made for its 0–35
+  scale; on rubber's 0–1 that would be as slippery as ice.
+- Traction: the game drives a wheel with a spin far stronger than a tyre grips and leaves the push to Havok's
+  friction, which breaks on voxel ground (a mesh of 1 m triangles without welding: a wheel held upright spins on it at
+  a drive flat ground carries whole). On the ground the plugin turns the drive into the tyre's push itself: the drive
+  at the tyre's radius, at most what its ground contacts hold (friction × normal impulse of the last solve), less what
+  Havok's own friction pushed in the last step, applied at the tyre's centre along the ground, and turns the wheel to
+  roll with the ground. A wheel without a ground reading (in the air, or for the few frames after it touches down)
+  gets the game's drive, but never turns faster than 0.5 m/s over its ground speed. Wheels report their contacts every
+  4 frames for this; the game's own contact handling (dust, trails, sounds) still gets only its 2 callbacks per
+  contact point.
+- Tyre-sized wheels: each suspension wheel that collides as a sphere gets one fitted to its tyre, read from the model's
+  vertices: the tyre's radius less 5 cm (voxel ground collides 5 cm above the surface drawn), at the tyre's centre. A
+  sphere and not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution
+  bounces each one, so a rover on cylinders bobs.
+- No snow dust on bare ice: the game throws up `WheelDust_Snow` wherever a wheel touches ice.
+
+The game's restitution, braking and sideways help (`MyWheel.SteeringLogic`) are unchanged.
+
+Switching to the game's wheels brings the wheels already in the world back to the game's friction, contact callback
+limit and collision shape: the player's own vehicle at once, the others 4 a frame. Rebuilding a wheel's shape replaces
+its contacts; while driving, the new contact points can bounce it once (not measured).
+
+## Build
+
+Prerequisites: Space Engineers, the Space Engineers Dedicated Server, the .NET 10 SDK and the .NET Framework 4.8.1
+Developer Pack.
 
 ```powershell
-dotnet build -c Release -p:GameBin64="D:/SteamLibrary/steamapps/common/SpaceEngineers/Bin64"
+dotnet build RealWheelPhysics.sln -c Release
 ```
 
-In Pulsar, add `bin/Release/net48` as a development folder in the plugin sources menu, enable **WheelFriction** and restart the game. Pulsar supplies Harmony.
+The game and server folders are found through Steam. Where that fails, set `Bin64` and `Dedicated64` in a
+`Directory.Build.props.user` next to `Directory.Build.props` (copy its first `PropertyGroup` into a `<Project>`).
+Setting `Pulsar` or `MagnetarData` there deploys each build into that loader's `Local` folder.
 
-In multiplayer the server and every client need it: both simulate the rovers. A plugin is not handed out by the server like a mod: each player and the server install it themselves.
+To try a change, add the repository as a development folder in Pulsar (start it with `-sources`) or Magnetar.
+
+The version is in `Version.Build.props`, and again in the `AssemblyVersion` lines of both `Plugin.cs` files, which
+Pulsar and Magnetar use when they compile the plugin from source.
 
 ## Havok tests
 
-`HavokTests` runs the game's own Havok (`Havok.dll` through `HavokWrapper`, with the game's world settings) outside the game and measures how it applies friction:
+`Tests/HavokTests` runs the game's own Havok (`Havok.dll` through `HavokWrapper`, with the game's world settings)
+outside the game:
 
 ```powershell
-dotnet test HavokTests -c Release -p:GameBin64="D:/SteamLibrary/steamapps/common/SpaceEngineers/Bin64"
+dotnet test Tests/HavokTests -c Release
 ```
 
-- A flat body slides with the friction set on its contact points (deceleration µ × g).
-- A cylinder wheel sliding along its axle gets 93 % of the friction set on its contact point; the wheel response modifier every suspension puts on its wheel, and the wheel's callback limit of 2, do not change it.
-- The normal impulse on a wheel's contact points is its load, on flat and on triangle ground; the game's callback limit of 2 per contact leaves a rolling wheel silent.
-- On unwelded triangle ground (as voxels are built) a wheel held upright spins at a drive it holds on flat ground, and moves nothing.
-- The game's drive spins a Wallaroo wheel. Through the plugin it accelerates at friction × g on flat and triangle ground without slipping (also on ice, also multithreaded, also with contacts the game had silenced), passes a small drive on whole, and climbs 20° at g (µ cos 20° − sin 20°).
-- The tyre-sized sphere pushes the same and slides sideways over unwelded triangle edges at 15 and 30 m/s without being lifted.
-- A whole Wallaroo (its measured masses, inertias, suspension constraint, restitution and wheel response modifier): on doughnuts it bobs, mostly from the restitution on its new contact points; on spheres, the game's or the tyre-sized, it rolls flat, towed over flat ground and triangles. Driven on tyre-sized spheres over triangles it stays down on ice; on rock it drifts off its line from about 25 m/s with nobody steering and a wheel kicks up 3-5 cm (the game's sphere from about 36 m/s): that test fails, cause not found.
+- A flat body slides with the friction set on its contact points.
+- The normal impulse on a wheel's contact points is its load, on flat and on triangle ground; the game's callback limit
+  of 2 per contact leaves a rolling wheel silent.
+- On unwelded triangle ground a wheel held upright spins at a drive it holds on flat ground, and moves nothing.
+- Through the plugin a Wallaroo wheel accelerates at friction × g on flat and triangle ground without slipping (also on
+  ice, also multithreaded, also with contacts the game had silenced), and climbs 20° at g (µ cos 20° − sin 20°).
+- The tyre-sized sphere pushes the same and slides sideways over unwelded triangle edges at 15 and 30 m/s without
+  being lifted.
+- A whole Wallaroo (its measured masses, inertias, suspension, restitution and wheel response modifier) bobs on
+  cylinders and rolls flat on spheres. Driven on tyre-sized spheres over triangles it stays down on ice; on rock it
+  drifts off its line from about 25 m/s with nobody steering (the game's sphere from about 36 m/s). That test fails,
+  cause not found.
 - A braked tyre keeps its grip on 20°.
+- The list that brings wheels to a switched mode a few at a time.
+
+## License
+
+MIT, see `LICENSE`.

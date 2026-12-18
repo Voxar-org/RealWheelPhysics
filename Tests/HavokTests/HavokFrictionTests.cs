@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 // One Havok, started once, used from one thread at a time
 [assembly: Xunit.CollectionBehavior(DisableTestParallelization = true)]
 
-namespace WheelFrictionTests
+namespace RealWheelPhysicsTests
 {
     [AttributeUsage(AttributeTargets.Assembly)]
     public sealed class GameBin64Attribute : Attribute

@@ -1,11 +1,11 @@
 using System;
 using Havok;
 using VRageMath;
-using WheelFriction;
+using RealWheelPhysics;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace WheelFrictionTests
+namespace RealWheelPhysicsTests
 {
     // One Wallaroo wheel carrying its share of the rover. The game's wheels collide as spheres (the Wallaroo's
     // WheelSuspension3x3_Racing: HkSphere, radius 0.67, read in game).

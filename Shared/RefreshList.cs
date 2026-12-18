@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 
-namespace WheelFriction
+namespace RealWheelPhysics
 {
     // Items that are either done (in the current mode) or waiting to be brought to it, a few at a time. The list holds
     // the done ones in [0, done) and the waiting ones in [done, Count); adding, removing and marking are O(1) swaps, so

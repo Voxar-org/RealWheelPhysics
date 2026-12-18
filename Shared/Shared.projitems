@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <MSBuildAllProjects>$(MSBuildAllProjects);$(MSBuildThisFileFullPath)</MSBuildAllProjects>
+    <HasSharedItems>true</HasSharedItems>
+    <SharedGUID>700960EE-930E-491F-B4BB-B5D03370BC6B</SharedGUID>
+  </PropertyGroup>
+  <PropertyGroup Label="Configuration">
+    <Import_RootNamespace>RealWheelPhysics</Import_RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)AntiSpinSwitch.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Patches.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)RefreshList.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Settings.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Startup.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Traction.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TractionControl.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)WheelMode.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)WheelShape.cs" />
+  </ItemGroup>
+</Project>

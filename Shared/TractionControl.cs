@@ -9,7 +9,7 @@ using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
 using VRageMath;
 
-namespace WheelFriction
+namespace RealWheelPhysics
 {
     // The game drives a wheel with an angular impulse every frame (MyMotorSuspension.Accelerate) and leaves the push on
     // the ground to Havok's tyre friction, which breaks on voxel ground. The drive goes through Traction.Drive instead.
@@ -39,7 +39,7 @@ namespace WheelFriction
                 yield return code;
             }
             if (replaced != 2) // both drive directions in MyMotorSuspension.Accelerate
-                throw new System.InvalidOperationException("WheelFriction: Accelerate has " + replaced + " drive impulses, expected 2");
+                throw new System.InvalidOperationException("Real Wheel Physics: Accelerate has " + replaced + " drive impulses, expected 2");
         }
 
         internal static void ApplyDriveImpulse(HkRigidBody wheelBody, Vector3 impulse, MyMotorSuspension suspension)

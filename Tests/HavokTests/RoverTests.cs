@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using Havok;
 using VRageMath;
-using WheelFriction;
+using RealWheelPhysics;
 using Xunit;
 using Xunit.Abstractions;
 
-namespace WheelFrictionTests
+namespace RealWheelPhysicsTests
 {
     // A whole Wallaroo as the game builds it, with the values read from one in game: the chassis body, four 355 kg wheel
     // bodies on the game's wheel constraint (MyMotorSuspension.CreateConstraint / FillConstraintData), the wheel response

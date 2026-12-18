@@ -1,9 +1,9 @@
 using System.Collections.Generic;
 using System.Linq;
-using WheelFriction;
+using RealWheelPhysics;
 using Xunit;
 
-namespace WheelFrictionTests
+namespace RealWheelPhysicsTests
 {
     // The list of wheels the plugin brings to the chosen mode a few at a time (WheelMode).
     public class RefreshListTests

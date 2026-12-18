@@ -6,9 +6,9 @@ using System.Security;
 using VRage.FileSystem;
 using VRage.Input;
 
-namespace WheelFriction
+namespace RealWheelPhysics
 {
-    // The tuning a player can change in the settings window, kept in WheelFriction.cfg in the game's user data: whether
+    // The tuning a player can change in the settings window, kept in Storage/RealWheelPhysics.cfg in the game's user data (the client's or the server's): whether
     // wheels are the plugin's or the game's own (Enabled, switched through WheelMode) and the key that switches it, and the friction of voxel
     // materials and blocks under a wheel. Contact callbacks read it from Havok's threads, so a change swaps the whole
     // table instead of writing into it.
@@ -31,7 +31,7 @@ namespace WheelFriction
         private static volatile Dictionary<string, float> materials = new Dictionary<string, float>();
         internal static volatile float BlockFriction = 1f;
 
-        private static string Path => System.IO.Path.Combine(MyFileSystem.UserDataPath, "WheelFriction.cfg");
+        private static string Path => System.IO.Path.Combine(MyFileSystem.UserDataPath, "Storage", "RealWheelPhysics.cfg");
 
         // a voxel material's friction for wheels: the player's value, or the game's
         internal static float MaterialFriction(string subtypeId, float gameValue) =>
@@ -115,6 +115,7 @@ namespace WheelFriction
 
         private static void Save()
         {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
             var lines = new List<string>
             {
                 EnabledKey + "=" + (Enabled ? "1" : "0"),

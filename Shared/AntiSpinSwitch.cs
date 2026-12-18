@@ -5,15 +5,15 @@ using Sandbox.ModAPI.Interfaces.Terminal;
 using VRage.Game.ModAPI.Ingame.Utilities;
 using VRage.Utils;
 
-namespace WheelFriction
+namespace RealWheelPhysics
 {
     // Anti-spin per wheel: a switch in each suspension block's terminal. Its value lives in the block's Custom Data, in
-    // an INI section ([WheelFriction] AntiSpin=false; on when missing), because the game saves Custom Data with the world
+    // an INI section ([RealWheelPhysics] AntiSpin=false; on when missing), because the game saves Custom Data with the world
     // and blueprints and syncs it in multiplayer; a plugin cannot store per-block values otherwise without a mod
     // (MyModStorageComponent saves only storage IDs a mod's definition registers, and does not sync).
     internal static class AntiSpinSwitch
     {
-        private const string Section = "WheelFriction", Key = "AntiSpin";
+        private const string Section = "RealWheelPhysics", Key = "AntiSpin";
 
         // Custom Data parsed once per change: the drive asks every frame
         private sealed class Cached { public string Data; public bool On = true; }
@@ -64,9 +64,9 @@ namespace WheelFriction
             if (controlsAdded || MyAPIGateway.TerminalControls == null)
                 return;
             controlsAdded = true;
-            var control = MyAPIGateway.TerminalControls.CreateControl<IMyTerminalControlOnOffSwitch, IMyMotorSuspension>("WheelFriction_AntiSpin");
+            var control = MyAPIGateway.TerminalControls.CreateControl<IMyTerminalControlOnOffSwitch, IMyMotorSuspension>("RealWheelPhysics_AntiSpin");
             control.Title = MyStringId.GetOrCompute("Anti-spin");
-            control.Tooltip = MyStringId.GetOrCompute("Limits the drive to the grip the tyre has (WheelFriction plugin)");
+            control.Tooltip = MyStringId.GetOrCompute("Limits the drive to the grip the tyre has (Real Wheel Physics)");
             control.OnText = MyStringId.GetOrCompute("On");
             control.OffText = MyStringId.GetOrCompute("Off");
             control.Getter = block => block is MyMotorSuspension suspension && IsOn(suspension);

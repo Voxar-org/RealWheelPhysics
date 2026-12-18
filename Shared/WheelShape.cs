@@ -1,7 +1,7 @@
 using Havok;
 using VRageMath;
 
-namespace WheelFriction
+namespace RealWheelPhysics
 {
     // The game's suspension wheels collide as a sphere smaller than their tyre and inboard of it (the Wallaroo's
     // WheelSuspension3x3_Racing: radius 0.67 at the model origin; its tyre, read from its vertices, is 0.76 in radius
