@@ -59,9 +59,11 @@ reaches the server in multiplayer.
   walls and blocks beside it, a character standing on it. Ground rising toward the side still holds it up. (A character
   already standing still on it stays: its own support check falls back to a shape query that sees the sphere; it falls
   through once it moves.)
-- A body for characters: a sphere cannot fill a tyre, and near its faces a character walked into the tyre's rim. Each
-  wheel also gets a cylinder across the tyre's width, 2 cm smaller than the sphere so it stays off flat ground. Only
-  characters touch it; its other contacts are switched off. A contact's shape key names the shape it touched. A sphere and
+- The tyre's body: a sphere cannot fill a tyre (near its faces the rim lies outside it), and a flat side pressed
+  against the wheel meets the sphere at its pole, past the tyre's face, where its contacts are switched off. Each wheel
+  also gets a cylinder across the tyre's width, 2 cm smaller than the sphere so it stays off flat ground. It takes
+  everything that does not carry the wheel (grids, rocks, characters beside or on the tyre); its contacts that carry
+  the wheel are switched off, so ground stays the sphere's. A contact's shape key names the shape it touched. A sphere and
   not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a
   rover on cylinders bobs.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an
@@ -116,6 +118,7 @@ dotnet test Tests/HavokTests -c Release
   standing on the sphere past the outer face falls through; ground rising outward at 40°, which touches the sphere past
   that face, still carries it.
 - In the game's grid shape a contact's shape key names which of a block's shapes it touched.
+- A box sliding into the wheel's side along the axle stops at the tyre's face: the tyre's body stops it.
 - A whole Wallaroo (its measured masses, inertias, suspension, restitution and wheel response modifier) bobs on
   cylinders and rolls flat on spheres. Driven on the plugin's spheres over triangles it stays down on ice; on rock it
   drifts off its line at speed with nobody steering and a wheel lifts a few centimetres. That test fails, cause not

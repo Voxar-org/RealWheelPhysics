@@ -7,7 +7,6 @@ using HarmonyLib;
 using Havok;
 using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities.Blocks;
-using Sandbox.Game.Entities.Character;
 using Sandbox.Game.Entities.Cube;
 using Sandbox.Game.Entities;
 using Sandbox.Game.World;
@@ -117,18 +116,18 @@ namespace RealWheelPhysics
             if (!Settings.Enabled)
                 return true; // the game's own handling of every callback its limit lets through
             var other = value.Base.GetOtherEntity(grid, out bool wheelIsA) as MyEntity;
-            // the tyre's body is for characters only; the sphere carries the wheel, but not past the tyre's faces
+            // the sphere carries the wheel; the tyre's body takes everything else (WheelShape)
             bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
                 && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
-            if (onBody ? !(other is MyCharacter) : BesideTyre(wheel, grid, ref value))
+            if (SwitchedOff(wheel, grid, ref value, onBody))
             {
                 var point = value.ContactProperties;
                 point.IsDisabled = true; // as MyCharacter switches off a ladder's contacts
                 return false;
             }
-            if (onBody)
-                return true; // a character: the game's own handling
             bool runGame = CountGameCallback(value.ContactProperties);
+            if (onBody)
+                return runGame; // the tyre's body against something beside or on it: no ground reading
             bool voxel = other is MyVoxelBase;
             if (!voxel && !(other is MyCubeGrid otherGrid && otherGrid.IsStatic))
                 return runGame;
@@ -147,9 +146,10 @@ namespace RealWheelPhysics
             return runGame;
         }
 
-        // whether this contact lies on the part of the wheel's sphere past its tyre's faces and does not carry the wheel
-        // (WheelShape.BesideTyre): something beside or on the wheel where the tyre is not
-        private static bool BesideTyre(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value)
+        // whether this contact is not the shape's to take (WheelShape): on the tyre's body, one that carries the wheel (the
+        // sphere's); on the sphere, one past the tyre's faces that does not (something beside or on the wheel where the
+        // tyre is not, the body's)
+        private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value, bool onBody)
         {
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
             if (tyre == null)
@@ -162,14 +162,14 @@ namespace RealWheelPhysics
             var contact = value.ContactPoint;
             Vector3D point = physics.ClusterToWorld(contact.Position);
             float along = (float)Vector3D.Dot(point - model.Translation, model.Up);
-            if (along >= tyre.AxleMin && along <= tyre.AxleMax)
-                return false;
+            if (!onBody && along >= tyre.AxleMin && along <= tyre.AxleMax)
+                return false; // the sphere under the tyre takes everything
             Vector3D centre = model.Translation + model.Up * WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax);
             // the suspension moves the wheel along its block's Forward, toward the vehicle: the wheel hangs at the
             // suspension's dummy + Forward x Height, Height negative (MyMotorSuspension.FillConstraintData)
             float carry = WheelShape.Carry(contact.Normal, (Vector3)(point - centre), Vector3.Zero,
                 (Vector3)suspension.WorldMatrix.Forward, (Vector3)model.Up);
-            return WheelShape.BesideTyre(along, tyre.AxleMin, tyre.AxleMax, carry);
+            return onBody ? WheelShape.Carries(carry) : WheelShape.BesideTyre(along, tyre.AxleMin, tyre.AxleMax, carry);
         }
 
         // counts this callback of its contact point for the game; false past the game's own limit
@@ -230,7 +230,7 @@ namespace RealWheelPhysics
             return shape.ShapeType == HkShapeType.Sphere ? ((HkSphereShape)shape).Radius : float.NaN;
         }
 
-        // the game's sphere, moved along the axle, and the tyre's body for characters (WheelShape, in its order); null
+        // the game's sphere, moved along the axle, and the tyre's body (WheelShape, in its order); null
         // keeps the model's own collision
         private static HkShape[] Fit(TyreModel tyre, float radius)
         {

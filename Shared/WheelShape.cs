@@ -14,9 +14,12 @@ namespace RealWheelPhysics
     // tyre) or a rounded cylinder bobs a rover on its suspension up to 0.09 m and drags it, on flat ground too, towed
     // without drive, at any number of the cylinder's virtual side segments (RoverTests).
     //
-    // A sphere cannot fill a tyre: near its faces the tyre's rim lies outside it, and a character walks into it there. So
-    // a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width, a little smaller than the
-    // sphere so it stays off flat ground. Only characters touch it; its other contacts are switched off (Patches).
+    // A sphere cannot fill a tyre: near its faces the tyre's rim lies outside it, and past its faces the sphere sticks
+    // out where the tyre is not. So a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width,
+    // a little smaller than the sphere so it stays off flat ground. The two share the contacts (Patches): the sphere
+    // takes those that carry the wheel (ground) and, under the tyre, everything; the body takes everything else (grids,
+    // rocks, characters beside or on the tyre). A flat side meets the sphere at its pole, past the tyre's face, so without
+    // the body a grid pressed against the wheel's side would pass through.
     internal static class WheelShape
     {
         // the wheel's shapes in its grid shape, in this order: a contact's shape key names the shape in its low 4 bits
@@ -31,7 +34,7 @@ namespace RealWheelPhysics
         // the body's rounding (Havok's usual convex radius), at most a quarter of the tyre's width
         private const float BodyRounding = 0.05f;
 
-        // the tyre's body for characters: a cylinder from axleMin to axleMax along the axle (the model's Y), its radius
+        // the tyre's body: a cylinder from axleMin to axleMax along the axle (the model's Y), its radius
         // the sphere's less BodyClearance; null when the tyre is too small for one
         internal static HkShape? TyreBody(float sphereRadius, float axleMin, float axleMax)
         {
@@ -56,7 +59,10 @@ namespace RealWheelPhysics
         // carry: the contact's push on the wheel (its normal toward the sphere's centre) along the way its suspension
         // gives, across the axle (Carry)
         internal static bool BesideTyre(float along, float axleMin, float axleMax, float carry) =>
-            (along < axleMin || along > axleMax) && carry < CarryShare;
+            (along < axleMin || along > axleMax) && !Carries(carry);
+
+        // whether a contact's push carries the wheel (Carry)
+        internal static bool Carries(float carry) => carry >= CarryShare;
 
         // the share of a contact's push that carries the wheel: normal (either sign, as Havok gives it) turned toward the
         // sphere's centre, along suspensionWay (the way the suspension gives) with the axle taken out
