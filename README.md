@@ -10,11 +10,7 @@ The game turns the suspension's Friction setting into a wheel friction of 0.087 
 
 - The suspension's Friction curve keeps its shape but ends at 1.0 instead of 35. Braking still doubles it.
 - Every contact between a wheel on a suspension and voxels gets wheel friction times the voxel material's friction, also the slow ones the game leaves at Havok's mix of the two bodies.
-
-- Anti-spin: the game drives a wheel much harder than a tyre can grip, so it spins. Each frame the drive is limited
-  to what the ground took from the wheel in the frame before, plus enough to keep the tyre at its allowed slip
-  (15 % of the ground speed, at least 0.5 m/s). While a wheel is driven only the drive and the ground turn it about
-  its axle, so that measure is exact.
+- Anti-spin: the game drives a wheel much harder than a tyre can grip, so it spins. Each frame the drive is limited to what the ground took from the wheel in the frame before, plus enough to keep the tyre at its allowed slip (15 % of the ground speed, at least 0.5 m/s). While a wheel is driven only the drive and the ground turn it about its axle, so that measure is exact.
 
 Wheels on grids, restitution and the wheels' own steering and braking help are unchanged.
 
