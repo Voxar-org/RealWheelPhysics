@@ -12,8 +12,8 @@ using VRageMath;
 
 namespace RealWheelPhysics.Client
 {
-    // The settings window: the game's own wheel physics instead of the plugin's and the key that switches it, friction
-    // on blocks and the friction of
+    // The settings window: the game's own wheel physics instead of the plugin's and the key that switches it, the size
+    // of the dust on ice, friction on blocks and the friction of
     // every voxel material, each with the game's value beside it. Changes act at once; the window saves them when it
     // closes.
     internal sealed class SettingsScreen : MyGuiScreenBase
@@ -31,14 +31,15 @@ namespace RealWheelPhysics.Client
             Controls.Add(KeyRow("Switch key", top + 0.04f + RowHeight * 1.5f));
             float listTop = top + 0.04f + 2f * RowHeight + 0.01f, listHeight = Height - 0.24f - 2f * RowHeight - 0.01f;
             var list = new MyGuiControlList(new Vector2(0f, listTop + listHeight / 2f), new Vector2(Width - 0.06f, listHeight));
-            list.Controls.Add(Row("Blocks", 1f, () => Settings.BlockFriction, v => Settings.BlockFriction = v));
+            list.Controls.Add(Row("Dust on ice", 1f, 0f, 1f, () => Settings.IceDust, v => Settings.IceDust = v));
+            list.Controls.Add(Row("Blocks", 1f, Settings.MinFriction, Settings.MaxFriction, () => Settings.BlockFriction, v => Settings.BlockFriction = v));
             var materials = MyDefinitionManager.Static.GetVoxelMaterialDefinitions()
                 .OrderBy(m => m.MaterialTypeName ?? "").ThenBy(m => m.Id.SubtypeName);
             foreach (var material in materials)
             {
                 string id = material.Id.SubtypeName;
                 float game = material.Friction;
-                list.Controls.Add(Row(id, game,
+                list.Controls.Add(Row(id, game, Settings.MinFriction, Settings.MaxFriction,
                     () => Settings.MaterialFriction(id, game), v => Settings.SetMaterial(id, Math.Abs(v - game) < 0.005f ? (float?)null : v)));
             }
             Controls.Add(list);
@@ -123,13 +124,14 @@ namespace RealWheelPhysics.Client
             }
         }
 
-        private static MyGuiControlParent Row(string name, float gameValue, Func<float> get, Action<float> set)
+        // a name, a slider from min to max and its value, with the game's value beside it
+        private static MyGuiControlParent Row(string name, float gameValue, float min, float max, Func<float> get, Action<float> set)
         {
             float left = RowLeft;
             var row = new MyGuiControlParent(size: new Vector2(RowWidth, RowHeight));
             row.Controls.Add(NameLabel(name));
             var value = new MyGuiControlLabel(new Vector2(left + NameWidth + SliderWidth + 2f * Gap, 0f), text: Text(get(), gameValue), textScale: 0.7f);
-            var slider = new MyGuiControlSlider(new Vector2(left + NameWidth + Gap + SliderWidth / 2f, 0f), Settings.MinFriction, Settings.MaxFriction, SliderWidth, get());
+            var slider = new MyGuiControlSlider(new Vector2(left + NameWidth + Gap + SliderWidth / 2f, 0f), min, max, SliderWidth, get());
             slider.ValueChanged += s =>
             {
                 float v = (float)Math.Round(s.Value, 2);

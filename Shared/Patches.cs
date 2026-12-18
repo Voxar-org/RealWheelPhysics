@@ -76,6 +76,9 @@ namespace RealWheelPhysics
         // friction or a block's (Settings: the player's values, else the game's for voxels and 1 for blocks).
         // MyWheel.ContactPointCallback gives a wheel on an armor block its friction x 0.07: on the game's 0-35 scale up
         // to 2.45, on rubber's 0-1 here 0.07, like ice; this replaces it.
+        // the material type the game gives its snow dust on ice (MaterialProperties.sbc: Wheel on Ice)
+        private static readonly MyStringHash Ice = MyStringHash.GetOrCompute("Ice");
+
         private static void Postfix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
             if (!Settings.Enabled)
@@ -91,9 +94,13 @@ namespace RealWheelPhysics
                 // rubber x ground; the ground material read at this callback's point: the points lie in one tyre patch
                 var material = new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial;
                 friction = wheel.Friction * (material == null ? 1f : Settings.MaterialFriction(material.Id.SubtypeName, material.Friction));
+                WheelMode.StateOf(wheel).OnIce = material != null && material.MaterialTypeNameHash == Ice;
             }
             else if (other is MyCubeGrid)
+            {
                 friction = wheel.Friction * Settings.BlockFriction;
+                WheelMode.StateOf(wheel).OnIce = false;
+            }
             else
                 return;
             // every point of the pair, after the game's own handling (it sets only this callback's point, the 0.07 on
@@ -151,22 +158,6 @@ namespace RealWheelPhysics
         }
     }
 
-    // Wheels on ice raise no dust. The game gives the Wheel material WheelDust_Snow on Ice (MaterialProperties.sbc,
-    // contact type Start), the snow dust; bare ice has nothing loose to throw up. MyWheel.ContactPointCallback asks
-    // for that effect at each new contact, so a rover on ice smokes all the time.
-    [HarmonyPatch(typeof(MyMaterialPropertiesHelper), nameof(MyMaterialPropertiesHelper.GetCollisionEffect))]
-    internal static class IceDustPatch
-    {
-        private static readonly MyStringHash Wheel = MyStringHash.GetOrCompute("Wheel");
-        private static readonly MyStringHash Ice = MyStringHash.GetOrCompute("Ice");
-
-        private static void Postfix(MyStringId type, MyStringHash materialType1, MyStringHash materialType2, ref string __result)
-        {
-            if (Settings.Enabled && type == MyMaterialPropertiesHelper.CollisionType.Start && materialType1 == Wheel && materialType2 == Ice)
-                __result = null;
-        }
-    }
-
     // A suspension wheel collides as its model's sphere (or a sphere moved along the axle), smaller than its tyre and
     // inboard of it (WheelShape). In the vehicle's physics shape it gets a sphere fitted to the tyre instead: the tyre
     // read from the model's vertices (the outermost ring about the axle, the model's Y). The model's own collision
@@ -174,10 +165,7 @@ namespace RealWheelPhysics
     [HarmonyPatch]
     internal static class TyreSpherePatch
     {
-        // the tyre: vertices at least this share of the outermost radius
-        private const float TyreShare = 0.9f;
-
-        private static readonly Dictionary<string, HkShape[]> Tyres = new Dictionary<string, HkShape[]>();
+        private static readonly Dictionary<string, HkShape[]> Shapes = new Dictionary<string, HkShape[]>();
 
         private static MethodBase TargetMethod() =>
             AccessTools.Method(AccessTools.TypeByName("Sandbox.Game.Entities.Cube.MyCubeBlockCollector"), "AddShapesCustom");
@@ -188,10 +176,10 @@ namespace RealWheelPhysics
                 return;
             string model = block.BlockDefinition.Model;
             HkShape[] tyre;
-            lock (Tyres)
+            lock (Shapes)
             {
-                if (!Tyres.TryGetValue(model, out tyre))
-                    Tyres[model] = tyre = Fit(model);
+                if (!Shapes.TryGetValue(model, out tyre))
+                    Shapes[model] = tyre = Fit(TyreModel.Of(model));
             }
             if (tyre != null)
                 shapes = tyre;
@@ -204,31 +192,15 @@ namespace RealWheelPhysics
             return shape.ShapeType == HkShapeType.ConvexTranslate && ((HkShape)((HkConvexTranslateShape)shape).ChildShape).ShapeType == HkShapeType.Sphere;
         }
 
-        private static HkShape[] Fit(string modelAsset)
+        // null keeps the model's own collision
+        private static HkShape[] Fit(TyreModel tyre)
         {
-            var model = MyModels.GetModelOnlyData(modelAsset);
-            int count = model?.GetVerticesCount() ?? 0;
-            if (count == 0)
-                return null; // the model's own collision stays
-            float radius = 0f;
-            for (int i = 0; i < count; i++)
-            {
-                var v = model.GetVertex(i);
-                radius = Math.Max(radius, (float)Math.Sqrt(v.X * v.X + v.Z * v.Z));
-            }
-            float min = float.MaxValue, max = float.MinValue;
-            for (int i = 0; i < count; i++)
-            {
-                var v = model.GetVertex(i);
-                if ((float)Math.Sqrt(v.X * v.X + v.Z * v.Z) < TyreShare * radius)
-                    continue;
-                min = Math.Min(min, v.Y);
-                max = Math.Max(max, v.Y);
-            }
+            if (tyre == null)
+                return null;
             // voxel ground collides PhysicsConvexRadius (5 cm) above the surface drawn (MyVoxelPhysicsBody builds it from the
             // rendered vertices with that convex radius): the tyre that small, it touches the ground it is drawn on
-            float onVoxels = radius - MyPerGameSettings.PhysicsConvexRadius;
-            return onVoxels > 0f && max > min ? new[] { WheelShape.TyreSphere(onVoxels, min, max) } : null;
+            float onVoxels = tyre.Radius - MyPerGameSettings.PhysicsConvexRadius;
+            return onVoxels > 0f ? new[] { WheelShape.TyreSphere(onVoxels, tyre.AxleMin, tyre.AxleMax) } : null;
         }
     }
 

@@ -16,6 +16,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)Startup.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Traction.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TractionControl.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TyreModel.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)WheelMode.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)WheelShape.cs" />
   </ItemGroup>

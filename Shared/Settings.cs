@@ -18,7 +18,12 @@ namespace RealWheelPhysics
         // lie within 0.15-1.0
         internal const float MinFriction = 0f, MaxFriction = 1.5f;
 
-        private const string BlocksKey = "#blocks", EnabledKey = "#enabled", SwitchKeyKey = "#switchkey";
+        private const string BlocksKey = "#blocks", EnabledKey = "#enabled", SwitchKeyKey = "#switchkey", IceDustKey = "#icedust";
+
+        // the size of the dust a wheel throws up on ice, times the game's (the snow dust: MaterialProperties.sbc, Wheel on
+        // Ice); bare ice has nothing loose to throw up. A look, not physics: no game value to derive it from
+        internal const float DefaultIceDust = 0.3f;
+        internal static volatile float IceDust = DefaultIceDust;
 
         // the key that switches Enabled, pressed without Shift, Ctrl or Alt. The one right of L (' or Ä): no game control
         // and no Rich HUD bind has it (Rich HUD Master: F1, F2); every letter is a game control
@@ -53,6 +58,7 @@ namespace RealWheelPhysics
         {
             materials = new Dictionary<string, float>();
             BlockFriction = 1f;
+            IceDust = 1f;
         }
 
         private static float Clamp(float value) => Math.Max(MinFriction, Math.Min(MaxFriction, value));
@@ -79,6 +85,12 @@ namespace RealWheelPhysics
                     {
                         if (Enum.TryParse(text, out MyKeys switchKey))
                             SwitchKey = switchKey;
+                        continue;
+                    }
+                    if (key == IceDustKey)
+                    {
+                        if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float dust))
+                            IceDust = Math.Max(0f, Math.Min(1f, dust));
                         continue;
                     }
                     if (key.StartsWith("#", StringComparison.Ordinal) && key != BlocksKey)
@@ -120,6 +132,7 @@ namespace RealWheelPhysics
             {
                 EnabledKey + "=" + (Enabled ? "1" : "0"),
                 SwitchKeyKey + "=" + SwitchKey,
+                IceDustKey + "=" + IceDust.ToString(CultureInfo.InvariantCulture),
                 BlocksKey + "=" + BlockFriction.ToString(CultureInfo.InvariantCulture),
             };
             foreach (var pair in materials)

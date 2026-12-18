@@ -28,6 +28,7 @@ namespace RealWheelPhysics
         {
             internal readonly Traction.Grip Grip = new Traction.Grip();
             internal volatile bool Listed;
+            internal volatile bool OnIce; // its last ground was ice, for the size of its dust (DustPatch)
         }
 
         private static readonly ConditionalWeakTable<MyWheel, State> States = new ConditionalWeakTable<MyWheel, State>();
