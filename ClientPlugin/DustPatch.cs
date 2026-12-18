@@ -15,7 +15,8 @@ namespace RealWheelPhysics.Client
     // every frame to where the drawn tyre meets the ground: the tyre's centre (TyreModel, along the axle) less its drawn
     // radius along the ground's normal.
     //
-    // Its size is the game's times Settings.Dust, on every ground.
+    // Its size is the game's times Settings.Dust, and grows with the tyre: the game gives every wheel the same dust, a
+    // large 5x5 wheel (tyre radius 6.42 m) the size of a small 3x3 one (0.758 m).
     [HarmonyPatch(typeof(MyRenderComponentWheel))]
     internal static class DustPatch
     {
@@ -26,6 +27,9 @@ namespace RealWheelPhysics.Client
 
         // the scale MyRenderComponentWheel gives every wheel's dust
         private const float GameScale = 2f;
+
+        // the tyre whose dust keeps the size Settings.Dust gives: the small grid's 3x3 wheel (WheelSuspension3x3.mwm)
+        private const float ReferenceTyreRadius = 0.758f;
 
         [HarmonyPostfix]
         [HarmonyPatch(nameof(MyRenderComponentWheel.TrySpawnParticle))]
@@ -47,9 +51,9 @@ namespace RealWheelPhysics.Client
             var wheel = Wheel(render);
             if (effect == null || wheel == null)
                 return;
-            if (rescale)
-                effect.UserScale = GameScale * Settings.Dust;
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
+            if (rescale)
+                effect.UserScale = GameScale * Settings.Dust * (tyre == null ? 1f : tyre.Radius / ReferenceTyreRadius);
             if (tyre == null)
                 return;
             MatrixD world = wheel.WorldMatrix;
