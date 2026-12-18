@@ -138,7 +138,7 @@ namespace WheelFrictionTests
             run.MeanSlip = slipSum / (frames - start);
             run.LoadRatio = loadCount == 0 ? 0f : loadSum / loadCount / (Load * Havok.Gravity * (float)Math.Cos(slope) * Havok.Step);
             run.Callbacks = callbacks;
-            output.WriteLine($"grip normal {grip.Normal} radius {grip.Radius:F4}");
+            output.WriteLine($"grip normal {grip.Normal} radius {grip.Radius:F4} v/w {Vector3.Dot(wheel.LinearVelocity, Rolling) / Vector3.Dot(wheel.AngularVelocity, Axle):F4} body centre height {Vector3.Dot(wheel.CenterOfMassWorld, Up):F4}");
             output.WriteLine($"{mode} {drive} {(mesh ? "mesh" : "box")} slope {slopeDeg}{(braked ? " braked" : "")}{(friction != 1f ? " friction " + friction : "")}{(callbackLimit ? " silent" : "")}{(doughnut ? " doughnut" : "")}{(slide != 0f ? " slide " + slide : "")}: acceleration {run.Acceleration:F2} m/s2, mean slip {run.MeanSlip:F3} m/s, contact impulse / (load x step) {run.LoadRatio:F3}, callbacks {callbacks}, max upward speed {run.MaxUp:F2} m/s");
             return run;
         }

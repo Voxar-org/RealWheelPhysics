@@ -178,9 +178,13 @@ namespace WheelFriction
         private static MethodBase TargetMethod() =>
             AccessTools.Method(AccessTools.TypeByName("Sandbox.Game.Entities.Cube.MyCubeBlockCollector"), "AddShapesCustom");
 
+        // off: in game a Wallaroo on doughnuts hops (highest point 0.14-0.24 m against 0.01-0.04 on spheres) and cannot
+        // reach 29 m/s on the ice lake; Havok alone does not hop with it (TractionTests). On only for finding the cause.
+        internal static bool Enabled = false;
+
         private static void Prefix(MySlimBlock block, ref HkShape[] shapes)
         {
-            if (!(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1 || !IsSphere(shapes[0]))
+            if (!Enabled || !(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1 || !IsSphere(shapes[0]))
                 return;
             string model = block.BlockDefinition.Model;
             HkShape[] doughnut;
