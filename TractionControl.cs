@@ -42,6 +42,10 @@ namespace WheelFriction
         // what each wheel's ground contacts held, filled by WheelVoxelContactPatch from the contact callbacks
         private static readonly ConditionalWeakTable<MyWheel, Traction.Grip> Grips = new ConditionalWeakTable<MyWheel, Traction.Grip>();
 
+        // which way the drives went (read through reflection while testing)
+        internal static long Pushed, NoHeld, NoRadius, NoNormal, NoInertia;
+        internal static float LastHeld, LastRadius;
+
         internal static Traction.Grip GripOf(MyWheel wheel) => Grips.GetValue(wheel, _ => new Traction.Grip());
 
         private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
@@ -82,11 +86,18 @@ namespace WheelFriction
                 float held = Traction.Held(grip, frame);
                 float radius = Traction.Radius(grip);
                 float length = impulse.Length();
+                LastHeld = held;
+                LastRadius = radius;
+                if (float.IsNaN(held)) NoHeld++;
+                else if (float.IsNaN(radius)) NoRadius++;
+                else if (!GroundNormal(wheel, suspension, out _)) NoNormal++;
                 if (!float.IsNaN(held) && !float.IsNaN(radius) && length > 0f && GroundNormal(wheel, suspension, out Vector3 normal))
                 {
                     float inertia = Traction.AxleInertia(wheelBody, impulse / length);
+                    if (float.IsNaN(inertia)) NoInertia++;
                     if (!float.IsNaN(inertia))
                     {
+                        Pushed++;
                         Traction.Push(grip, frame, impulse, normal, radius, held, inertia,
                             wheelBody.LinearVelocity, wheelBody.AngularVelocity, out Vector3 linear, out Vector3 angular);
                         wheelBody.ApplyLinearImpulse(linear);

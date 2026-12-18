@@ -35,7 +35,7 @@ namespace WheelFriction
 
         internal sealed class Grip
         {
-            internal sealed class Reading { public ulong Frame; public float Sum; }
+            internal sealed class Reading { public ulong Frame; public float Sum; }   // Frame: the pair's last callback
             internal readonly Dictionary<object, Reading> Pairs = new Dictionary<object, Reading>();
             internal readonly List<object> Stale = new List<object>();
             // the tyre's rolling radius: wheel centre to contact point along the contact normal. Contacts on a triangle
@@ -55,25 +55,38 @@ namespace WheelFriction
         // From one contact callback between the wheel and `other` (ground): every point of that pair, friction x normal
         // impulse. A point Havok has just made carries no impulse yet, so a reading with one is incomplete (it read half
         // the load when one of a wheel's two points was new); the last complete reading stays then. An older point
-        // without impulse carried nothing in the last solve: on triangle ground a wheel's pair holds many of them.
+        // without impulse carried nothing in the last solve: on triangle ground a wheel's pair holds many of them, and
+        // when none carries anything the tyre holds nothing (a reading of 0).
+        // The pair counts as touching from any callback, complete or not: a tyre crossing triangles makes new points
+        // all the time, and without this its last complete reading would age out while it is on the ground, and the
+        // game's full drive would spin it.
         internal static void AddContacts(Grip grip, ulong frame, HkCollisionEvent pair, object other)
         {
             float sum = 0f;
+            bool complete = true;
             int count = pair.NrContactPoints;
             for (int i = 0; i < count; i++)
             {
                 var point = pair.GetContactPointPropertiesAt(i);
                 if (point.IsNew)
-                    return;
+                {
+                    complete = false;
+                    break;
+                }
                 float impulse = point.ImpulseApplied;
                 if (impulse > 0f)
                     sum += point.Friction * impulse;
             }
-            if (sum <= 0f)
-                return;
             lock (grip)
             {
-                if (!grip.Pairs.TryGetValue(other, out var reading))
+                bool known = grip.Pairs.TryGetValue(other, out var reading);
+                if (!complete)
+                {
+                    if (known)
+                        reading.Frame = frame; // still touching: the last complete reading stays
+                    return;
+                }
+                if (!known)
                     grip.Pairs[other] = reading = new Grip.Reading();
                 reading.Frame = frame;
                 reading.Sum = sum;

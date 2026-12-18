@@ -51,26 +51,35 @@ namespace WheelFriction
         internal static long Calls;
         internal static long Applied;
 
-        private static void Prefix(MyGridPhysics __instance, ref HkContactPointEvent value)
+        // The game limits a wheel's contact callbacks to 2 per contact point (MyWheel.OnAddedToScene, CallbackLimit 2);
+        // the push (Traction) needs a lasting contact's readings, so TractionControl lifts that limit on driven wheels.
+        // The game's own handling (MyWheel.ContactPointCallback: smoke and dust particles, trails, their sync to clients;
+        // MyGridPhysics: sounds, damage) still gets only the first 2 callbacks of each point: counted in these bits of
+        // the point's UserData.
+        private const uint GameCallbackShift = 9;
+        private const uint GameCallbackMask = 0x3u << (int)GameCallbackShift; // 0x200, 0x400
+        private const uint GameCallbackLimit = 2;
+
+        private static bool Prefix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
             if (!Measure)
-            {
-                Apply(__instance, ref value);
-                return;
-            }
+                return Apply(__instance, ref value, out _);
             long start = Stopwatch.GetTimestamp();
-            bool applied = Apply(__instance, ref value);
+            bool runGame = Apply(__instance, ref value, out bool applied);
             Interlocked.Add(ref Ticks, Stopwatch.GetTimestamp() - start);
             Interlocked.Increment(ref Calls);
             if (applied)
                 Interlocked.Increment(ref Applied);
+            return runGame;
         }
 
-        private static bool Apply(MyGridPhysics physics, ref HkContactPointEvent value)
+        // returns whether the game handles this callback too
+        private static bool Apply(MyGridPhysics physics, ref HkContactPointEvent value, out bool applied)
         {
+            applied = false;
             var grid = GridField(physics);
             if (grid == null || grid.BlocksCount != 1)
-                return false;
+                return true;
             MyWheel wheel = null;
             foreach (var block in grid.GetFatBlocks())
             {
@@ -78,13 +87,13 @@ namespace WheelFriction
                 break;
             }
             if (wheel == null || !wheel.m_isSuspensionMounted)
-                return false;
+                return true;
+            bool runGame = CountGameCallback(value.ContactProperties);
             var other = value.GetOtherEntity(grid) as MyEntity;
             bool voxel = other is MyVoxelBase;
             if (!voxel && !(other is MyCubeGrid otherGrid && otherGrid.IsStatic))
-                return false;
+                return runGame;
 
-            bool applied = false;
             var pair = value.Base;
             if (voxel)
             {
@@ -117,7 +126,18 @@ namespace WheelFriction
                 var contact = value.ContactPoint;
                 Traction.AddRadius(grip, frame, System.Math.Abs(Vector3.Dot(body.CenterOfMassWorld - contact.Position, contact.Normal)));
             }
-            return applied;
+            return runGame;
+        }
+
+        // counts this callback of its contact point for the game; false past the game's own limit
+        private static bool CountGameCallback(HkContactPointProperties point)
+        {
+            uint flags = point.UserData.AsUint;
+            uint count = (flags & GameCallbackMask) >> (int)GameCallbackShift;
+            if (count >= GameCallbackLimit)
+                return false;
+            point.UserData = HkContactUserData.UInt((flags & ~GameCallbackMask) | ((count + 1) << (int)GameCallbackShift));
+            return true;
         }
     }
 }
