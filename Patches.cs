@@ -90,8 +90,7 @@ namespace WheelFriction
             if (!(other is MyVoxelBase))
                 return false;
             var info = new MyGridContactInfo(ref value, grid, other);
-            var material = info.VoxelSurfaceMaterial;
-            props.Friction = wheel.Friction * (material?.Friction ?? 1f);
+            props.Friction = wheel.Friction * (info.VoxelSurfaceMaterial?.Friction ?? 1f);
             props.UserData = HkContactUserData.UInt(flags | FrictionSetFlag);
             return true;
         }
