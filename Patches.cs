@@ -8,6 +8,7 @@ using Havok;
 using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
+using Sandbox.Game;
 using Sandbox.Game.Entities;
 using Sandbox.Game.Utils;
 using Sandbox.Game.World;
@@ -164,37 +165,33 @@ namespace WheelFriction
     }
 
     // A suspension wheel collides as its model's sphere (or a sphere moved along the axle), smaller than its tyre and
-    // inboard of it (WheelShape). In the vehicle's physics shape it gets a doughnut fitted to the tyre instead: the tyre
-    // read from the model's vertices (the outermost ring about the axle, the model's Y). The model's own collision stays,
-    // for what the game checks with it (MyMotorSuspension: whether a new wheel fits).
+    // inboard of it (WheelShape). In the vehicle's physics shape it gets a sphere fitted to the tyre instead: the tyre
+    // read from the model's vertices (the outermost ring about the axle, the model's Y). The model's own collision
+    // stays, for what the game checks with it (MyMotorSuspension: whether a new wheel fits).
     [HarmonyPatch]
-    internal static class WheelDoughnutPatch
+    internal static class TyreSpherePatch
     {
         // the tyre: vertices at least this share of the outermost radius
         private const float TyreShare = 0.9f;
 
-        private static readonly Dictionary<string, HkShape[]> Doughnuts = new Dictionary<string, HkShape[]>();
+        private static readonly Dictionary<string, HkShape[]> Tyres = new Dictionary<string, HkShape[]>();
 
         private static MethodBase TargetMethod() =>
             AccessTools.Method(AccessTools.TypeByName("Sandbox.Game.Entities.Cube.MyCubeBlockCollector"), "AddShapesCustom");
 
-        // off: in game a Wallaroo on doughnuts hops (highest point 0.14-0.24 m against 0.01-0.04 on spheres) and cannot
-        // reach 29 m/s on the ice lake; Havok alone does not hop with it (TractionTests). On only for finding the cause.
-        internal static bool Enabled = false;
-
         private static void Prefix(MySlimBlock block, ref HkShape[] shapes)
         {
-            if (!Enabled || !(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1 || !IsSphere(shapes[0]))
+            if (!(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1 || !IsSphere(shapes[0]))
                 return;
             string model = block.BlockDefinition.Model;
-            HkShape[] doughnut;
-            lock (Doughnuts)
+            HkShape[] tyre;
+            lock (Tyres)
             {
-                if (!Doughnuts.TryGetValue(model, out doughnut))
-                    Doughnuts[model] = doughnut = Fit(model);
+                if (!Tyres.TryGetValue(model, out tyre))
+                    Tyres[model] = tyre = Fit(model);
             }
-            if (doughnut != null)
-                shapes = doughnut;
+            if (tyre != null)
+                shapes = tyre;
         }
 
         private static bool IsSphere(HkShape shape)
@@ -225,7 +222,10 @@ namespace WheelFriction
                 min = Math.Min(min, v.Y);
                 max = Math.Max(max, v.Y);
             }
-            return radius > 0f && max > min ? new[] { WheelShape.Doughnut(radius, min, max) } : null;
+            // voxel ground collides PhysicsConvexRadius (5 cm) above the surface drawn (MyVoxelPhysicsBody builds it from the
+            // rendered vertices with that convex radius): the tyre that small, it touches the ground it is drawn on
+            float onVoxels = radius - MyPerGameSettings.PhysicsConvexRadius;
+            return onVoxels > 0f && max > min ? new[] { WheelShape.TyreSphere(onVoxels, min, max) } : null;
         }
     }
 }

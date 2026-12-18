@@ -48,6 +48,9 @@ namespace WheelFriction
             // the ground normal at the tyre's last contact callback, pointing toward the wheel
             internal Vector3 Normal, NormalSum;
             internal ulong NormalFrame;
+            // the last contact point from the wheel's centre of mass: along the axle it gives where the tyre's centre
+            // lies (a tyre need not be centred on its body's centre of mass, TyreSpherePatch)
+            internal Vector3 ContactOffset;
             // the wheel's speed along its rolling direction at its last push frame, and its average change a frame
             internal float RollingSpeed, RollingChange;
             internal ulong RollingFrame;
@@ -116,6 +119,7 @@ namespace WheelFriction
             normal.Normalize();
             lock (grip)
             {
+                grip.ContactOffset = position - wheelCentre;
                 if (impulse > 0f)
                 {
                     bool recent = grip.NormalFrame != 0 && grip.NormalFrame + MaxAge >= frame;
@@ -236,8 +240,8 @@ namespace WheelFriction
             if (!float.IsNaN(held) && !float.IsNaN(radius) && normal.HasValue)
             {
                 Push(grip, frame, impulse, normal.Value, radius, held, inertia, wheel.LinearVelocity, wheel.AngularVelocity,
-                    out Vector3 linear, out Vector3 angular);
-                wheel.ApplyLinearImpulse(linear);
+                    out Vector3 linear, out Vector3 angular, out Vector3 pushAt);
+                wheel.ApplyPointImpulse(linear, wheel.CenterOfMassWorld + pushAt);
                 wheel.ApplyAngularImpulse(angular);
                 Pushed++;
                 return;
@@ -262,11 +266,12 @@ namespace WheelFriction
         //   drive: the game's angular drive impulse (its direction the axle, signed); normal: the ground normal toward the
         //   wheel; radius: the tyre's rolling radius; held: what its ground contacts hold (Held); axleInertia: the wheel's
         //   moment of inertia about its axle; linearVelocity, angularVelocity: the wheel body's.
-        //   linearImpulse goes on the wheel's centre of mass, angularImpulse about it.
+        //   linearImpulse goes on the tyre's centre (pushAt, from the wheel's centre of mass: the ground pushes there, beside
+        //   the centre of mass when the tyre is), angularImpulse about the centre of mass.
         internal static void Push(Grip grip, ulong frame, Vector3 drive, Vector3 normal, float radius, float held, float axleInertia,
-            Vector3 linearVelocity, Vector3 angularVelocity, out Vector3 linearImpulse, out Vector3 angularImpulse)
+            Vector3 linearVelocity, Vector3 angularVelocity, out Vector3 linearImpulse, out Vector3 angularImpulse, out Vector3 pushAt)
         {
-            linearImpulse = angularImpulse = Vector3.Zero;
+            linearImpulse = angularImpulse = pushAt = Vector3.Zero;
             float driveLength = drive.Length();
             if (driveLength <= 0f || !(radius > 0f) || !(axleInertia > 0f))
                 return;
@@ -277,11 +282,16 @@ namespace WheelFriction
                 return; // axle almost along the ground normal: the wheel lies on its side
             rolling /= rollingLength; // a wheel turning about +axle rolls along +rolling (v = r * (w x n))
             float spin = Vector3.Dot(angularVelocity, axle);
-            float rollingSpeed = Vector3.Dot(linearVelocity, rolling);
             float available = System.Math.Max(held, 0f);
             float push, turn;
             lock (grip)
             {
+                // the speed over the ground at the tyre's centre (over the contact), not at the body's centre of mass:
+                // with the tyre beside it, a yawing vehicle moves the two at different speeds, opposite on its two
+                // sides, and turning the wheels for the wrong one slips them into more yaw (RoverTests)
+                Vector3 tyreCentre = axle * Vector3.Dot(grip.ContactOffset, axle);
+                pushAt = tyreCentre;
+                float rollingSpeed = Vector3.Dot(linearVelocity + Vector3.Cross(angularVelocity, tyreCentre), rolling);
                 // the drive turned round (forward to reverse) or the wheel turned far: the last frame's spin and speed
                 // were measured along another axis, so they do not count
                 if (Vector3.Dot(axle, grip.Axle) < 0.9f)

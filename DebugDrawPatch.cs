@@ -6,8 +6,7 @@ using VRageRender;
 namespace WheelFriction
 {
     // The game's physics debug draw (MyPhysicsDebugDraw.DrawCollisionShape) draws every shape behind the models
-    // (depthRead: true) and a cylinder at its core radius only, without the convex radius around it: a doughnut tyre
-    // shows as a small disc inside the tyre. Spheres and cylinders, the shapes wheels collide with, are drawn here on
+    // (depthRead: true) and a cylinder at its core radius only, without the convex radius around it. Spheres and cylinders, the shapes wheels collide with, are drawn here on
     // top of everything and with the surface that collides: a cylinder's outer rim at core + convex radius, and its
     // rounded shoulders as rings. Other shapes stay as the game draws them.
     [HarmonyPatch]

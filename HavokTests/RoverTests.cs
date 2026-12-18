@@ -33,21 +33,26 @@ namespace WheelFrictionTests
 
         private sealed class Result { public float MaxChassisUp, MaxChassisRise, MaxWheelRise, Speed; }
 
-        private Result Run(bool doughnut, float friction, float speed, bool drive, int seconds = 4)
+        // the game's sphere; the tyre-sized sphere at the tyre's centre (WheelShape); a doughnut fitted to the tyre
+        public enum Tyre { GameSphere, TyreSphere, Doughnut }
+
+        private Result Run(Tyre shape, float friction, bool drive, int seconds, int groundKind, float tow = 0f, int segments = 32, float restitution = 0.5f)
         {
+            HkCylinderShape.SetNumberOfVirtualSideSegments(segments);
             var world = Havok.CreateWorld();
             var ground = new HkRigidBody(new HkRigidBodyCinfo
             {
-                Shape = GroundMesh(60, 700),
+                // 0: unwelded triangles as voxels; 1: the same welded; 2: flat box
+                Shape = groundKind == 2 ? (HkShape)new HkBoxShape(new Vector3(100f, 0.5f, 400f)) : GroundMesh(40, 520, groundKind == 1 ? HkWeldingType.Clockwise : HkWeldingType.None),
                 MotionType = HkMotionType.Fixed,
-                Position = Vector3.Zero,
+                Position = groundKind == 2 ? new Vector3(0f, -0.5f, 300f) : Vector3.Zero,
                 Friction = friction,
             });
             world.AddRigidBody(ground);
 
             // the chassis: a box well above the wheels for a shape, the measured mass, inertia and centre of mass
             var chassisShape = new HkConvexTranslateShape(new HkBoxShape(new Vector3(1.2f, 0.4f, 3f)), new Vector3(0f, 2.8f, 1.5f), HkReferencePolicy.TakeOwnership);
-            float rideHeight = (doughnut ? TyreRadius : SphereRadius) + 0.4f;                // wheel centre over the ground, settled below
+            float rideHeight = (shape == Tyre.GameSphere ? SphereRadius : TyreRadius) + 0.4f;                // wheel centre over the ground, settled below
             Vector3 origin = new Vector3(0f, rideHeight - PivotY + 0.3f, 0f);                // grid origin: pivots 0.3 above the wheel centres
             var chassisInfo = new HkRigidBodyCinfo
             {
@@ -77,8 +82,11 @@ namespace WheelFrictionTests
                     Quaternion rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, side < 0 ? MathHelper.PiOver2 : -MathHelper.PiOver2);
                     Vector3 pivotB = new Vector3(side * PivotX, PivotY, z);
                     Vector3 wheelOrigin = origin + pivotB - Vector3.Transform(WheelPivot, rotation) - new Vector3(0f, 0.3f, 0f);
-                    HkConvexShape tyre = doughnut ? (HkConvexShape)WheelShape.Doughnut(TyreRadius, TyreAxleMin, TyreAxleMax) : new HkSphereShape(SphereRadius);
-                    var placed = new HkConvexTranslateShape(tyre, WheelCom, HkReferencePolicy.TakeOwnership);
+                    float tyreCentre = (TyreAxleMin + TyreAxleMax) * 0.5f, halfWidth = (TyreAxleMax - TyreAxleMin) * 0.5f;
+                    HkShape tyre = shape == Tyre.TyreSphere ? WheelShape.TyreSphere(TyreRadius, TyreAxleMin, TyreAxleMax)
+                        : shape == Tyre.Doughnut ? (HkShape)new HkCylinderShape(new Vector3(0f, tyreCentre - 0.001f, 0f), new Vector3(0f, tyreCentre + 0.001f, 0f), TyreRadius - halfWidth, halfWidth)
+                        : new HkSphereShape(SphereRadius);
+                    var placed = new HkConvexTranslateShape((HkConvexShape)tyre, WheelCom, HkReferencePolicy.TakeOwnership);
                     var info = new HkRigidBodyCinfo
                     {
                         Shape = placed,
@@ -89,7 +97,7 @@ namespace WheelFrictionTests
                         Mass = WheelMass,
                         CenterOfMass = WheelCom,
                         Friction = friction,
-                        Restitution = 0.5f,          // MyMotorSuspension.CreateConstraint
+                        Restitution = restitution,   // MyMotorSuspension.CreateConstraint: 0.5
                         LinearDamping = 0f,
                         AngularDamping = 0f,
                         ContactPointCallbackDelay = Traction.CallbackDelay,
@@ -111,6 +119,7 @@ namespace WheelFrictionTests
                     data.SuspensionMaxLimit = MaxTravel;
                     data.FrictionEnabled = !drive;   // MyMotorSuspension.UpdatePropulsion: off while driving
                     data.MaxFrictionTorque = AxleFriction;
+                    data.DisableLimits(); // MyMotorSuspension.BreakingConstraintChanged, as the constraint is made
                     world.AddConstraint(new HkConstraint(wheel, chassis, data));
 
                     var grip = new Traction.Grip();
@@ -123,7 +132,7 @@ namespace WheelFrictionTests
                         {
                             var point = pair.GetContactPointPropertiesAt(i);
                             point.Friction = friction;
-                            if (point.IsNew) point.Restitution = 0.5f; // MyWheel.ContactPointCallback
+                            if (point.IsNew) point.Restitution = restitution; // MyWheel.ContactPointCallback: 0.5
                         }
                         Traction.AddContacts(grip, Frame, pair, ground);
                         var contact = e.ContactPoint;
@@ -141,43 +150,60 @@ namespace WheelFrictionTests
                 Frame++; world.StepSimulation(Havok.Step, false); // settle
                 if (i % 20 == 0) output.WriteLine($"  settle {i}: chassis y {chassis.CenterOfMassWorld.Y:F3} vy {chassis.LinearVelocity.Y:F2} wheel0 y {wheels[0].CenterOfMassWorld.Y:F3} wheel0 axle {Vector3.TransformNormal(Vector3.UnitY, wheels[0].GetRigidBodyMatrix())}");
             }
-            if (speed > 0f)
-            {
-                chassis.LinearVelocity = Vector3.UnitZ * speed;
-                foreach (var w in wheels)
-                {
-                    w.LinearVelocity = Vector3.UnitZ * speed;
-                    var axleWorld = Vector3.TransformNormal(Vector3.UnitY, w.GetRigidBodyMatrix());
-                    float s = Vector3.Dot(Vector3.Cross(axleWorld, Vector3.UnitY), Vector3.UnitZ) > 0f ? 1f : -1f;
-                    w.AngularVelocity = axleWorld * (s * speed / (doughnut ? TyreRadius : SphereRadius));
-                }
-            }
             float baseChassis = Vector3.Dot(chassis.CenterOfMassWorld, Vector3.UnitY);
             var baseWheel = new float[wheels.Count];
             for (int k = 0; k < wheels.Count; k++) baseWheel[k] = wheels[k].CenterOfMassWorld.Y;
             var r = new Result();
+            int logged = 0, noHeld = 0, noRadius = 0, noNormal = 0;
             for (int n = 0; n < seconds * 60; n++)
             {
+                if (n % 60 == 0)
+                {
+                    output.WriteLine($"  t {n / 60}s speed {chassis.LinearVelocity.Z:F1} yaw {chassis.AngularVelocity.Y:F2} chassis y {chassis.CenterOfMassWorld.Y - baseChassis:F3} vy {chassis.LinearVelocity.Y:F2} pushed {Traction.Pushed} capped {Traction.Capped}");
+                    for (int k = 0; k < (Verbose ? wheels.Count : 0); k++)
+                    {
+                        var ax = Vector3.TransformNormal(Vector3.UnitY, wheels[k].GetRigidBodyMatrix());
+                        output.WriteLine($"    wheel {k} axle {ax.X:F2},{ax.Y:F2},{ax.Z:F2} v {wheels[k].LinearVelocity.Z:F2} spin {Vector3.Dot(wheels[k].AngularVelocity, ax):F2} held {Traction.Held(grips[k], Frame):F0} radius {Traction.Radius(grips[k]):F3} normal {Traction.Normal(grips[k], Frame)}");
+                    }
+                }
                 Frame++;
                 if (drive)
                     for (int k = 0; k < wheels.Count; k++)
                     {
                         var axleWorld = Vector3.TransformNormal(Vector3.UnitY, wheels[k].GetRigidBodyMatrix());
                         float s = Vector3.Dot(Vector3.Cross(axleWorld, Vector3.UnitY), Vector3.UnitZ) > 0f ? 1f : -1f;
+                        if (float.IsNaN(Traction.Held(grips[k], Frame))) noHeld++;
+                        else if (float.IsNaN(Traction.Radius(grips[k]))) noRadius++;
+                        else if (!Traction.Normal(grips[k], Frame).HasValue) noNormal++;
                         Traction.Drive(grips[k], Frame, wheels[k], axleWorld * (s * Drive), 0.75f);
                     }
+                if (tow > 0f)
+                    chassis.ApplyLinearImpulse(Vector3.UnitZ * ((ChassisMass + 4 * WheelMass) * tow * Havok.Step)); // pulled along at tow m/s2
                 world.StepSimulation(Havok.Step, false);
                 r.MaxChassisUp = Math.Max(r.MaxChassisUp, chassis.LinearVelocity.Y);
                 r.MaxChassisRise = Math.Max(r.MaxChassisRise, chassis.CenterOfMassWorld.Y - baseChassis);
-                for (int k = 0; k < wheels.Count; k++) r.MaxWheelRise = Math.Max(r.MaxWheelRise, wheels[k].CenterOfMassWorld.Y - baseWheel[k]);
+                for (int k = 0; k < wheels.Count; k++)
+                {
+                    float rise = wheels[k].CenterOfMassWorld.Y - baseWheel[k];
+                    if (rise > 0.03f && rise > r.MaxWheelRise + 0.01f && logged < 12)
+                    {
+                        logged++;
+                        var ax = Vector3.TransformNormal(Vector3.UnitY, wheels[k].GetRigidBodyMatrix());
+                        output.WriteLine($"  lift frame {n} wheel {k} rise {rise:F3} vy {wheels[k].LinearVelocity.Y:F2} speed {wheels[k].LinearVelocity.Z:F1} spin*r {Math.Abs(Vector3.Dot(wheels[k].AngularVelocity, ax)) * Traction.Radius(grips[k]):F1} held {Traction.Held(grips[k], Frame):F0} radius {Traction.Radius(grips[k]):F3} normal {Traction.Normal(grips[k], Frame)} axle {ax.X:F2},{ax.Y:F2},{ax.Z:F2}");
+                    }
+                    r.MaxWheelRise = Math.Max(r.MaxWheelRise, rise);
+                }
             }
             r.Speed = chassis.LinearVelocity.Z;
+            output.WriteLine($"no reading: held {noHeld} radius {noRadius} normal {noNormal}");
             GC.KeepAlive(modifiers);
-            output.WriteLine($"{(doughnut ? "doughnut" : "sphere")} friction {friction} start {speed} drive {drive}: chassis up speed max {r.MaxChassisUp:F2} m/s, chassis rise max {r.MaxChassisRise:F3} m, wheel rise max {r.MaxWheelRise:F3} m, end speed {r.Speed:F1} m/s, settled chassis height {baseChassis:F3}");
+            HkCylinderShape.SetNumberOfVirtualSideSegments(32); // the game's (MyPhysics)
+            output.WriteLine($"{shape} restitution {restitution} tow {tow} ground {groundKind} segments {segments} friction {friction} drive {drive}: chassis up speed max {r.MaxChassisUp:F2} m/s, chassis rise max {r.MaxChassisRise:F3} m, wheel rise max {r.MaxWheelRise:F3} m, end speed {r.Speed:F1} m/s, settled chassis height {baseChassis:F3}");
             return r;
         }
 
         private static ulong Frame;
+        private const bool Verbose = false;
 
         private static Matrix Diagonal(Vector3 d)
         {
@@ -187,7 +213,7 @@ namespace WheelFrictionTests
         }
 
         // flat ground built like voxel ground: 1 m triangles, no welding, the game's convex radius; along +Z from -20
-        private static unsafe HkShape GroundMesh(int width, int length)
+        private static unsafe HkShape GroundMesh(int width, int length, HkWeldingType welding = HkWeldingType.None)
         {
             var vertices = new Vector3[(width + 1) * (length + 1)];
             for (int z = 0; z <= length; z++)
@@ -206,19 +232,52 @@ namespace WheelFrictionTests
             fixed (Vector3* v = vertices)
             fixed (int* i = indices)
             fixed (byte* m = materials)
-                return new HkBvCompressedMeshShape(v, vertices.Length, i, indices.Length, m, materials.Length, HkWeldingType.None, 0.05f);
+                return new HkBvCompressedMeshShape(v, vertices.Length, i, indices.Length, m, materials.Length, welding, 0.05f);
         }
 
+        // Why not a doughnut: Havok rolls cylinders roughly. Towed over flat ground without drive, a rover on doughnut tyres
+        // bobs its wheels on their suspension, at the game's 32 virtual side segments and at 4096
         [Theory]
-        [InlineData(false, 0.146f, 20f)]
-        [InlineData(true, 0.146f, 20f)]
-        [InlineData(false, 0.97f, 20f)]
-        [InlineData(true, 0.97f, 20f)]
-        public void Measure(bool doughnut, float friction, float speed) => Run(doughnut, friction, speed, drive: true);
+        [InlineData(32)]
+        [InlineData(4096)]
+        public void DoughnutTyresBob(int segments) =>
+            Assert.True(Run(Tyre.Doughnut, 0.97f, drive: false, seconds: 8, groundKind: 2, tow: 4f, segments: segments).MaxWheelRise > 0.05f);
 
+        // The cause, from Havok.dll (FUN_18050c580, the cylinder's support function): a cylinder's rim is a ring of virtual
+        // corners, and the point it touches the ground with carries the corner's number as its feature. Rolling, it
+        // keeps touching new corners, so Havok keeps making new contact points, and the game's restitution of 0.5 bounces
+        // the wheel on each new point. Without restitution the doughnut bobs far less (not none: the points stay new).
+        [Fact]
+        public void DoughnutBobsOnItsNewContactPoints()
+        {
+            float bouncy = Run(Tyre.Doughnut, 0.97f, drive: false, seconds: 8, groundKind: 2, tow: 4f, restitution: 0.5f).MaxWheelRise;
+            float dead = Run(Tyre.Doughnut, 0.97f, drive: false, seconds: 8, groundKind: 2, tow: 4f, restitution: 0f).MaxWheelRise;
+            Assert.True(dead < 0.5f * bouncy, $"restitution 0: {dead}, 0.5: {bouncy}");
+        }
+
+        // Spheres roll flat, the game's and the tyre-sized one, on flat ground and on unwelded triangles
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void Standing(bool doughnut) => Run(doughnut, 0.97f, 0f, drive: false);
+        [InlineData(Tyre.GameSphere, 2)]
+        [InlineData(Tyre.TyreSphere, 2)]
+        [InlineData(Tyre.GameSphere, 0)]
+        [InlineData(Tyre.TyreSphere, 0)]
+        public void SpheresRollFlat(Tyre shape, int ground)
+        {
+            var r = Run(shape, 0.97f, drive: false, seconds: 8, groundKind: ground, tow: 4f);
+            Assert.True(r.MaxChassisRise < 0.01f && r.MaxWheelRise < 0.02f, $"chassis {r.MaxChassisRise}, wheel {r.MaxWheelRise}");
+        }
+
+        // Driven by the plugin on tyre-sized spheres over unwelded triangles it stays down, on rock and on ice, and gains
+        // speed at what the ice allows
+        [Theory]
+        [InlineData(0.97f)]
+        [InlineData(0.146f)]
+        public void TyreSphereRoverDrivesFlat(float friction)
+        {
+            var r = Run(Tyre.TyreSphere, friction, drive: true, seconds: 5, groundKind: 0);
+            Assert.True(r.MaxChassisRise < 0.02f && r.MaxWheelRise < 0.03f, $"chassis {r.MaxChassisRise}, wheel {r.MaxWheelRise}");
+            if (friction < 0.5f)
+                Assert.InRange(r.Speed, 0.8f * friction * Havok.Gravity * 5f, 1.1f * friction * Havok.Gravity * 5f);
+        }
     }
 }

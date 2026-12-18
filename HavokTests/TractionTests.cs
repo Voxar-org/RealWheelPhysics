@@ -30,7 +30,7 @@ namespace WheelFrictionTests
 
         // drive: the angular drive impulse a frame
         private Run Roll(Mode mode, float drive, bool mesh = false, float slopeDeg = 0f, bool braked = false,
-            bool callbackLimit = false, ushort callbackDelay = Traction.CallbackDelay, bool multithreaded = false, float friction = 1f, bool doughnut = false, float slide = 0f)
+            bool callbackLimit = false, ushort callbackDelay = Traction.CallbackDelay, bool multithreaded = false, float friction = 1f, bool tyreSphere = false, float slide = 0f)
         {
             var world = Havok.CreateWorld(multithreaded: multithreaded);
             float slope = MathHelper.ToRadians(slopeDeg); // gravity tilted back against the drive
@@ -43,8 +43,8 @@ namespace WheelFrictionTests
                 Friction = friction, // the bodies carry it too: a tyre whose contacts never call back gets Havok's mix
             });
             world.AddRigidBody(ground);
-            // the Wallaroo's tyre, read from its model: radius 0.7602, -0.159 to +0.497 along the axle (model Y)
-            HkShape shape = doughnut ? WheelShape.Doughnut(TyreRadius, TyreAxleMin, TyreAxleMax) : (HkShape)new HkSphereShape(WheelRadius);
+            // the tyre-sized sphere at the tyre's centre (WheelShape), the Wallaroo's tyre read from its model: radius 0.7602, -0.159 to +0.497 along the axle (model Y)
+            HkShape shape = tyreSphere ? WheelShape.TyreSphere(TyreRadius, TyreAxleMin, TyreAxleMax) : (HkShape)new HkSphereShape(WheelRadius);
             var info = new HkRigidBodyCinfo
             {
                 Shape = shape,
@@ -52,7 +52,7 @@ namespace WheelFrictionTests
                 // grid whose inertia comes from its blocks' masses
                 MotionType = HkMotionType.Box_Inertia,
                 QualityType = HkCollidableQualityType.Moving,
-                Position = new Vector3(0f, (doughnut ? TyreRadius : WheelRadius) + 0.05f, 0f),
+                Position = new Vector3(0f, (tyreSphere ? TyreRadius : WheelRadius) + 0.05f, 0f),
                 // the game's wheel turns about its body's own up axis (model Y); turned here so that axis lies along X
                 Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, -MathHelper.PiOver2),
                 Friction = friction,
@@ -126,7 +126,7 @@ namespace WheelFrictionTests
                 Havok.StepWorld(world, multithreaded);
 
                 // slip: the speed of the tyre's lowest point over the ground, along the rolling direction
-                float slip = Vector3.Dot(wheel.GetVelocityAtPoint(wheel.CenterOfMassWorld - Up * (doughnut ? TyreRadius : WheelRadius)), Rolling);
+                float slip = Vector3.Dot(wheel.GetVelocityAtPoint(wheel.CenterOfMassWorld - Up * (tyreSphere ? TyreRadius : WheelRadius)), Rolling);
                 float upSpeed = Vector3.Dot(wheel.LinearVelocity, Up);
                 if (upSpeed > run.MaxUp) run.MaxUp = upSpeed;
                 float speed = Vector3.Dot(wheel.LinearVelocity, Rolling);
@@ -139,7 +139,7 @@ namespace WheelFrictionTests
             run.LoadRatio = loadCount == 0 ? 0f : loadSum / loadCount / (Load * Havok.Gravity * (float)Math.Cos(slope) * Havok.Step);
             run.Callbacks = callbacks;
             output.WriteLine($"grip normal {grip.Normal} radius {grip.Radius:F4} v/w {Vector3.Dot(wheel.LinearVelocity, Rolling) / Vector3.Dot(wheel.AngularVelocity, Axle):F4} body centre height {Vector3.Dot(wheel.CenterOfMassWorld, Up):F4}");
-            output.WriteLine($"{mode} {drive} {(mesh ? "mesh" : "box")} slope {slopeDeg}{(braked ? " braked" : "")}{(friction != 1f ? " friction " + friction : "")}{(callbackLimit ? " silent" : "")}{(doughnut ? " doughnut" : "")}{(slide != 0f ? " slide " + slide : "")}: acceleration {run.Acceleration:F2} m/s2, mean slip {run.MeanSlip:F3} m/s, contact impulse / (load x step) {run.LoadRatio:F3}, callbacks {callbacks}, max upward speed {run.MaxUp:F2} m/s");
+            output.WriteLine($"{mode} {drive} {(mesh ? "mesh" : "box")} slope {slopeDeg}{(braked ? " braked" : "")}{(friction != 1f ? " friction " + friction : "")}{(callbackLimit ? " silent" : "")}{(tyreSphere ? " tyre sphere" : "")}{(slide != 0f ? " slide " + slide : "")}: acceleration {run.Acceleration:F2} m/s2, mean slip {run.MeanSlip:F3} m/s, contact impulse / (load x step) {run.LoadRatio:F3}, callbacks {callbacks}, max upward speed {run.MaxUp:F2} m/s");
             return run;
         }
 
@@ -271,13 +271,13 @@ namespace WheelFrictionTests
             Assert.True(run.Acceleration > 0.5f * friction * Havok.Gravity, $"acceleration {run.Acceleration}");
         }
 
-        // The doughnut fitted to the Wallaroo's tyre (WheelShape) pushes as the sphere does, on flat and triangle ground
+        // The tyre-sized sphere (WheelShape) pushes as the game's does, on flat and triangle ground
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public void DoughnutPushesAtTheFriction(bool mesh)
+        public void TyreSpherePushesAtTheFriction(bool mesh)
         {
-            var run = Roll(Mode.Plugin, GameDrive, mesh, doughnut: true);
+            var run = Roll(Mode.Plugin, GameDrive, mesh, tyreSphere: true);
             Assert.InRange(run.Acceleration, 0.97f * FrictionLimit, 1.03f * FrictionLimit);
             Assert.True(run.MeanSlip < 0.15f, $"mean slip {run.MeanSlip}");
         }
@@ -286,8 +286,8 @@ namespace WheelFrictionTests
         [Theory]
         [InlineData(15f)]
         [InlineData(30f)]
-        public void DoughnutSlidesOverTrianglesFlat(float speed) =>
-            Assert.True(Roll(Mode.Drive, 0f, mesh: true, doughnut: true, slide: speed).MaxUp < 0.1f);
+        public void TyreSphereSlidesOverTrianglesFlat(float speed) =>
+            Assert.True(Roll(Mode.Drive, 0f, mesh: true, tyreSphere: true, slide: speed).MaxUp < 0.1f);
 
         // A braked tyre (the game's brake: the wheel's angular damping, double friction) keeps its grip on 20 degrees
         [Theory]
