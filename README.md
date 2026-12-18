@@ -1,0 +1,24 @@
+# Wheel Friction
+
+A client and server plugin for Space Engineers 1 (Pulsar, .NET Framework). Rover wheels grip the ground like rubber: the grip is the wheel's friction times the surface's friction, so ice is slippery and rock is not.
+
+## Why
+
+The game turns the suspension's Friction setting into a wheel friction of 0.087 to 35 and multiplies it by the surface. At 80 % a wheel grips ice with about 5 and rock with about 34, where rubber manages about 1. When a rover slides sideways in a turn, a tyre with that much grip stops dead, the rover pivots over it and is thrown into the air. Slow contacts also skip the surface friction altogether.
+
+## What it changes
+
+- The suspension's Friction curve keeps its shape but ends at 1.0 instead of 35. Braking still doubles it.
+- Every contact between a wheel on a suspension and voxels gets wheel friction times the voxel material's friction, also the slow ones the game leaves at Havok's mix of the two bodies.
+
+Wheels on grids, restitution and the wheels' own steering and braking help are unchanged.
+
+## Build and load
+
+```powershell
+dotnet build -c Release -p:GameBin64="D:/SteamLibrary/steamapps/common/SpaceEngineers/Bin64"
+```
+
+In Pulsar, add `bin/Release/net48` as a development folder in the plugin sources menu, enable **WheelFriction** and restart the game. Pulsar supplies Harmony.
+
+In multiplayer the server and every client need it: both simulate the rovers.
