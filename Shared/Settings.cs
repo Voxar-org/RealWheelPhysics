@@ -80,6 +80,15 @@ namespace RealWheelPhysics
             Dust = DefaultDust;
         }
 
+        // every voxel material back to the plugin's default friction (DefaultFriction: ice at least IceFriction), blocks 1,
+        // the default dust
+        internal static void ResetToPlugin()
+        {
+            materials = new Dictionary<string, float>();
+            BlockFriction = 1f;
+            Dust = DefaultDust;
+        }
+
         private static float Clamp(float value) => Math.Max(MinFriction, Math.Min(MaxFriction, value));
 
         internal static void Load()

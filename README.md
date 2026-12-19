@@ -32,8 +32,8 @@ Type `/realwheelphysics` in chat, or use Pulsar's settings button:
   more, in proportion.
 - **Blocks** and every **voxel material**: the friction a tyre gets on it, with the game's value beside it (0 to 1.5).
   Ice grips at least 0.50 unless set otherwise: the game gives most of its ice 0.15, slippery past what is fun to drive
-  on. **Game values** puts every friction back to the game's own, ice included, and the dust size to its default; the
-  switch and its key stay.
+  on. **Plugin defaults** puts every friction back to these defaults, **Keen defaults** to the game's own, ice included;
+  both put the dust size back to its default, and leave the switch and its key as they are.
 
 Changes act at once and are saved when the window closes, to `Data/RealWheelPhysics.cfg` in Pulsar's folder (or
 `Storage/RealWheelPhysics.cfg` in the game's user data when the plugin is not loaded through Pulsar, and on a server).
