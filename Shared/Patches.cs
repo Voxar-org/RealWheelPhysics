@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Reflection;
 using System.Threading;
 using System;
@@ -48,14 +47,6 @@ namespace RealWheelPhysics
     internal static class WheelVoxelContactPatch
     {
 
-        // cost measurement for tests, off by default: set Measure through reflection, read the counters. Ticks are
-        // Stopwatch ticks summed over Havok's threads: Ticks the plugin's prefix, TotalTicks the whole callback (the
-        // prefix, the game's handling and the postfix); the call counts split the callbacks by shape and point.
-        internal static bool Measure = false;
-        internal static long Ticks, TotalTicks;
-        internal static long Calls, BodyCalls, NewCalls, SwitchedCalls;
-        [ThreadStatic] private static long started;
-
         // The game limits a wheel's contact callbacks to 2 per contact point, 1 in simplified simulation
         // (MyWheel.OnAddedToScene); the push (Traction) needs a lasting contact's readings, so WheelCallbackPatch lifts it.
         // The game's own handling (MyWheel.ContactPointCallback: smoke and dust particles, trails, their sync to clients;
@@ -78,14 +69,7 @@ namespace RealWheelPhysics
         {
             try
             {
-                if (!Measure)
-                    return Apply(__instance, ref value);
-                long start = Stopwatch.GetTimestamp();
-                started = start;
-                bool runGame = Apply(__instance, ref value);
-                Interlocked.Add(ref Ticks, Stopwatch.GetTimestamp() - start);
-                Interlocked.Increment(ref Calls);
-                return runGame;
+                return Apply(__instance, ref value);
             }
             catch (Exception ex)
             {
@@ -107,11 +91,6 @@ namespace RealWheelPhysics
             catch (Exception ex)
             {
                 Failed(ex);
-            }
-            if (Measure && started != 0)
-            {
-                Interlocked.Add(ref TotalTicks, Stopwatch.GetTimestamp() - started);
-                started = 0;
             }
         }
 
@@ -161,17 +140,8 @@ namespace RealWheelPhysics
             // the sphere carries the wheel; the tyre's body takes everything else (WheelShape)
             bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
                 && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
-            if (Measure)
-            {
-                if (onBody)
-                    Interlocked.Increment(ref BodyCalls);
-                if (value.ContactProperties.IsNew)
-                    Interlocked.Increment(ref NewCalls);
-            }
             if (SwitchedOff(wheel, grid, other, ref value, onBody))
             {
-                if (Measure)
-                    Interlocked.Increment(ref SwitchedCalls);
                 var point = value.ContactProperties;
                 point.IsDisabled = true; // as MyCharacter switches off a ladder's contacts
                 return false;

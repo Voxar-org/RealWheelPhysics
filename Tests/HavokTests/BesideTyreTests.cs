@@ -124,10 +124,6 @@ namespace RealWheelPhysicsTests
             box.InverseInertiaTensor = upright;
             for (int i = 0; i < 60; i++)
                 Havok.StepWorld(world, false);
-            int lastingBeforeRest = lasting;
-            for (int i = 0; i < 60; i++)
-                Havok.StepWorld(world, false);
-            output.WriteLine($"resting: {lasting - lastingBeforeRest} lasting callbacks in 60 frames, box speed {box.LinearVelocity.Length()}");
             float standing = box.Position.Y;
             Assert.True(standing > 1.4f, $"the box should stand on the tyre, at {standing}");
             // walk outward at 1.5 m/s until its centre is 0.9 out, well past the face at 0.497

@@ -103,8 +103,7 @@ to the game's wheels:
 
 The difference lies within what two runs of the same setting differ by. The plugin's wheels make fewer contact callbacks
 than the game's: the game's call back on each new point's first two frames, the plugin's on its first and then every 4
-frames. `WheelVoxelContactPatch.Measure` (off by default, set through reflection) counts the callbacks by kind and times
-the plugin's parts.
+frames.
 
 ## Build
 

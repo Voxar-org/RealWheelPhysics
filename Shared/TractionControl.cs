@@ -42,23 +42,7 @@ namespace RealWheelPhysics
                 throw new System.InvalidOperationException("Real Wheel Physics: Accelerate has " + replaced + " drive impulses, expected 2");
         }
 
-        // cost measurement for tests, off by default (as WheelVoxelContactPatch.Measure): Stopwatch ticks of the drive
-        internal static long DriveTicks, DriveCalls;
-
         internal static void ApplyDriveImpulse(HkRigidBody wheelBody, Vector3 impulse, MyMotorSuspension suspension)
-        {
-            if (!WheelVoxelContactPatch.Measure)
-            {
-                Drive(wheelBody, impulse, suspension);
-                return;
-            }
-            long start = System.Diagnostics.Stopwatch.GetTimestamp();
-            Drive(wheelBody, impulse, suspension);
-            DriveTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
-            DriveCalls++;
-        }
-
-        private static void Drive(HkRigidBody wheelBody, Vector3 impulse, MyMotorSuspension suspension)
         {
             if (suspension.TopBlock is MyWheel wheel && WheelMode.WheelOf(wheel.CubeGrid) == wheel)
             {
