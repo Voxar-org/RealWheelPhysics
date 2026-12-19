@@ -20,7 +20,10 @@ namespace RealWheelPhysics
         internal const float MinFriction = 0f, MaxFriction = 1.5f;
 
         private const string BlocksKey = "#blocks", EnabledKey = "#enabled", SwitchKeyKey = "#switchkey", DustKey = "#dust",
-            ShiftKey = "#shiftantispin";
+            ShiftKey = "#shiftantispin", FullSteeringKey = "#fullsteering";
+
+        // whether wheels steer their full angle at any speed (SteeringPatch); the game narrows it with speed
+        internal static volatile bool FullSteering = false;
 
         // whether holding Shift turns anti-spin off on every wheel of the grid the player controls (AntiSpinSwitch.Held)
         internal static volatile bool ShiftTurnsAntiSpinOff = true;
@@ -121,6 +124,11 @@ namespace RealWheelPhysics
                             SwitchKey = switchKey;
                         continue;
                     }
+                    if (key == FullSteeringKey)
+                    {
+                        FullSteering = text != "0";
+                        continue;
+                    }
                     if (key == ShiftKey)
                     {
                         ShiftTurnsAntiSpinOff = text != "0";
@@ -172,6 +180,7 @@ namespace RealWheelPhysics
                 EnabledKey + "=" + (Enabled ? "1" : "0"),
                 SwitchKeyKey + "=" + SwitchKey,
                 ShiftKey + "=" + (ShiftTurnsAntiSpinOff ? "1" : "0"),
+                FullSteeringKey + "=" + (FullSteering ? "1" : "0"),
                 DustKey + "=" + Dust.ToString(CultureInfo.InvariantCulture),
                 BlocksKey + "=" + BlockFriction.ToString(CultureInfo.InvariantCulture),
             };

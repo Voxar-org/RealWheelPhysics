@@ -12,6 +12,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)AntiSpinSwitch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)CharacterSupportPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SlideFriction.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SteeringPatch.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Patches.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)RefreshList.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Settings.cs" />
