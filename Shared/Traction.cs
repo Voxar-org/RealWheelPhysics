@@ -23,13 +23,10 @@ namespace RealWheelPhysics
         // frames between contact callbacks for a lasting wheel contact
         internal const ushort CallbackDelay = 4;
 
-        // oldest reading that still counts for the ground's normal and the tyre's radius: half a second
+        // oldest reading that still counts: a wheel rolling on with the same contact points goes quiet for longer than
+        // the callback delay; half a second. Shorter (9 frames, two callback intervals) left a rolling wheel without a
+        // reading every few frames, switching its push to the capped drive and back: the wheels caught and stuttered.
         internal const ulong MaxAge = 30;
-
-        // oldest reading that still counts as the tyre touching that ground, for what it holds (Held): two callback
-        // intervals. A lasting contact calls back every CallbackDelay frames, a new one at once; a wheel without a fresh
-        // reading gets the capped drive (Drive), which a wheel in the air, off a crest, must get instead of a push.
-        internal const ulong TouchAge = 2 * CallbackDelay + 1;
 
         // the frames a smallest radius reading counts for
         internal const ulong RadiusAge = 30;
@@ -181,8 +178,8 @@ namespace RealWheelPhysics
             {
                 foreach (var pair in grip.Pairs)
                 {
-                    if (pair.Value.Frame + TouchAge < frame)
-                        continue; // not touching that ground now
+                    if (pair.Value.Frame + MaxAge < frame)
+                        continue; // left that ground
                     held += pair.Value.Sum;
                     any = true;
                 }
