@@ -29,6 +29,6 @@ Settings: Storage/RealWheelPhysics.cfg in the server's user data, in the format 
     <Runtimes>CLR</Runtimes>
 
     <!-- The current plugin version's commit hash -->
-    <Commit>TODO Git commit hash</Commit>
+    <Commit>30fae5477a638d12e11a67caa4131d64c6c3976a</Commit>
 
 </PluginData>

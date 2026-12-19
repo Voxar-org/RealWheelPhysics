@@ -34,6 +34,6 @@ Multiplayer: the server needs the Real Wheel Physics server plugin as well, and 
     <Runtimes>CLR</Runtimes>
 
     <!-- The current plugin version's commit hash -->
-    <Commit>TODO Git commit hash</Commit>
+    <Commit>30fae5477a638d12e11a67caa4131d64c6c3976a</Commit>
 
 </PluginData>
