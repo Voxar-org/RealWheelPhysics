@@ -11,9 +11,9 @@
 
     <Author>Voxar</Author>
 
-    <Tooltip>Server part of Real Wheel Physics: wheels grip like rubber tyres</Tooltip>
+    <Tooltip>Server part of Real Wheel Physics: tyre friction on a real tyre's scale</Tooltip>
 
-    <Description>The server part of Real Wheel Physics: wheels grip like rubber tyres, and rovers no longer fly off flat ice.
+    <Description>The server part of Real Wheel Physics: tyres grip the ground with friction on a real tyre's scale, and rovers no longer fly off flat ice.
 
 The server simulates every vehicle, so it needs this plugin, and every player needs the Real Wheel Physics client plugin.
 

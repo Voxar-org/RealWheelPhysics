@@ -1,11 +1,13 @@
 # Real Wheel Physics
 
-A Space Engineers 1 plugin: wheels grip like rubber tyres. Rovers no longer fly off flat ice for no reason.
+A Space Engineers 1 plugin: tyres grip the ground with friction on a real tyre's scale instead of up to 35 times that.
+Rovers no longer fly off flat ice for no reason.
 
-- **Friction is rubber times the ground.** The game turns a suspension's Friction setting into a wheel friction of up to
+- **Friction is the suspension's setting times the ground's.** The game turns a suspension's Friction setting into a wheel friction of up to
   35 and multiplies it by the ground's: at 80 % a tyre grips ice with about 5 and rock with about 34, where rubber
   manages about 1. A rover sliding sideways in a turn then stops dead on one tyre, pivots over it and is thrown into the
-  air. Here the same setting ends at 1.0, so ice (0.50) is slippery and rock (1.0) is not.
+  air. Here the same setting ends at 1.0 (0.97 at 80 %, doubled while braking), so ice (0.50) is slippery and rock
+  (1.0) is not.
 - **The drive pushes as hard as each tyre grips.** Anti-spin can be switched off per wheel in its suspension's terminal.
 - **Wheels collide at their tyres' centres.** The game's collision spheres sit inboard of the tyres, so a rover's track
   is narrower than its tyres and it tips easily. Here they keep the game's size and move to the tyres' real track
@@ -50,7 +52,7 @@ what the wheels did.
 - The suspension's Friction curve keeps its shape but ends at 1.0 instead of 35. Braking still doubles it.
 - Every contact point between a suspension wheel and the ground gets wheel friction times the ground's friction: the
   voxel material's, or 1 for blocks. The game gives a wheel on an armor block its friction × 0.07, made for its 0–35
-  scale; on rubber's 0–1 that would be as slippery as ice.
+  scale; on the plugin's 0–1 that would be as slippery as ice.
 - Traction: the game drives a wheel with a spin far stronger than a tyre grips and leaves the push to Havok's
   friction, which breaks on voxel ground (a mesh of 1 m triangles without welding: a wheel held upright spins on it at
   a drive flat ground carries whole). On the ground the plugin turns the drive into the tyre's push itself: the drive
