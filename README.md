@@ -1,7 +1,6 @@
 # Real Wheel Physics
 
-A Space Engineers 1 plugin: wheels grip like rubber tyres. Rovers no longer fly off flat ice for no reason, slide down
-rock slopes or spin their wheels on the spot.
+A Space Engineers 1 plugin: wheels grip like rubber tyres. Rovers no longer fly off flat ice for no reason.
 
 - **Friction is rubber times the ground.** The game turns a suspension's Friction setting into a wheel friction of up to
   35 and multiplies it by the ground's: at 80 % a tyre grips ice with about 5 and rock with about 34, where rubber

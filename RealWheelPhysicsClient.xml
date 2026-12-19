@@ -11,9 +11,9 @@
 
     <Author>Voxar</Author>
 
-    <Tooltip>Wheels grip like rubber tyres: no more launches on ice, slides on rock or spinning wheels</Tooltip>
+    <Tooltip>Wheels grip like rubber tyres: no more rovers launched off flat ice</Tooltip>
 
-    <Description>Wheels grip like rubber tyres. Rovers no longer fly off flat ice for no reason, slide down rock slopes or spin their wheels on the spot.
+    <Description>Wheels grip like rubber tyres. Rovers no longer fly off flat ice for no reason.
 
 - Friction is rubber times the ground: ice 0.50, rock 1.0, instead of the game's up to 35 times that.
 - The drive pushes as hard as each tyre grips. Anti-spin can be switched off per wheel in its suspension's terminal.

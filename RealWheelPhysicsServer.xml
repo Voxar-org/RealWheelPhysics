@@ -13,7 +13,7 @@
 
     <Tooltip>Server part of Real Wheel Physics: wheels grip like rubber tyres</Tooltip>
 
-    <Description>The server part of Real Wheel Physics: wheels grip like rubber tyres, and rovers no longer fly off flat ice, slide down rock slopes or spin their wheels on the spot.
+    <Description>The server part of Real Wheel Physics: wheels grip like rubber tyres, and rovers no longer fly off flat ice.
 
 The server simulates every vehicle, so it needs this plugin, and every player needs the Real Wheel Physics client plugin.
 
