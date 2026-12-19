@@ -16,11 +16,13 @@
     <Description>Tyres grip the ground with friction on a real tyre's scale instead of up to 35 times that. Rovers no longer fly off flat ice for no reason.
 
 - A tyre's friction is its suspension's Friction setting, 0 to 1 (0.97 at 80 %, doubled while braking), times the ground's: ice 0.50, rock 1.0.
+- A sliding or spinning tyre keeps half its grip, so rovers can drift. Hold Shift to let the wheels without steering spin.
 - The drive pushes as hard as each tyre grips. Anti-spin can be switched off per wheel in its suspension's terminal.
-- Wheels collide at their tyres' centres, so rovers have the track width they look like they have.
-- Dust comes from under the tyres instead of behind them, sized to the tyre.
+- Wheels collide at their tyres' centres, so rovers have the track width they look like they have, and rocks, walls and blocks beside a tyre meet its side. A rover on its side rests on its tyres.
+- A wheel off its suspension collides as its tyre and axle.
+- Dust comes from under the tyres instead of behind them, sized to the tyre, and thickens when they slide.
 
-Settings: type /realwheelphysics in chat, or use Pulsar's settings button. There you set the friction of each voxel material and of blocks, the dust size, and the key that switches between this plugin's wheels and the game's own, to compare. The key is the one right of L by default.
+Settings: type /realwheelphysics in chat, or use Pulsar's settings button. There you set the friction of each voxel material and of blocks, the dust size, whether Shift lets the wheels spin, whether steering keeps more of its angle at speed, and the key that switches between this plugin's wheels and the game's own, to compare. The key is the one right of L by default.
 
 Multiplayer: the server needs the Real Wheel Physics server plugin as well, and every player needs this one.</Description>
 
