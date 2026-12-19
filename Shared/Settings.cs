@@ -67,10 +67,15 @@ namespace RealWheelPhysics
             materials = copy;
         }
 
-        // the plugin's defaults: no material set by the player, blocks 1, the default dust
-        internal static void ResetAll()
+        // every voxel material back to the game's own friction (ice too, so it is set where the default differs), blocks
+        // 1, the default dust
+        internal static void ResetToGame(IEnumerable<MyVoxelMaterialDefinition> all)
         {
-            materials = new Dictionary<string, float>();
+            var copy = new Dictionary<string, float>();
+            foreach (var material in all)
+                if (Math.Abs(DefaultFriction(material) - material.Friction) >= 0.005f)
+                    copy[material.Id.SubtypeName] = Clamp(material.Friction);
+            materials = copy;
             BlockFriction = 1f;
             Dust = DefaultDust;
         }

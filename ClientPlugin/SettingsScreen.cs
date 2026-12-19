@@ -46,8 +46,8 @@ namespace RealWheelPhysics.Client
             }
             Controls.Add(list);
 
-            Controls.Add(new MyGuiControlButton(new Vector2(0f, Height / 2f - 0.05f), text: new StringBuilder("Defaults"),
-                onButtonClick: _ => { Settings.ResetAll(); CloseScreen(); MyGuiSandbox.AddScreen(new SettingsScreen()); }));
+            Controls.Add(new MyGuiControlButton(new Vector2(0f, Height / 2f - 0.05f), text: new StringBuilder("Game values"),
+                onButtonClick: _ => { Settings.ResetToGame(MyDefinitionManager.Static.GetVoxelMaterialDefinitions()); CloseScreen(); MyGuiSandbox.AddScreen(new SettingsScreen()); }));
         }
 
         public override string GetFriendlyName() => "RealWheelPhysicsSettings";

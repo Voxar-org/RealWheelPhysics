@@ -200,7 +200,12 @@ namespace RealWheelPhysics
             var physics = grid?.Physics;
             var body = physics?.RigidBody;
             if (body == null)
-                return; // its shape, friction and limit are set when it gets physics
+            {
+                // no physics yet (a world loading): its turn comes again next frame
+                lock (Sync)
+                    Wheels.MarkWaiting(wheel);
+                return;
+            }
             if (wheel.Stator is MyMotorSuspension suspension && suspension.TopBlock == wheel)
                 PropagateFriction(suspension); // the game's friction; PropagateFrictionPatch scales it in the plugin's mode
             else if (Interlocked.CompareExchange(ref StateOf(wheel).FrictionScaled, 0, 1) == 1)
