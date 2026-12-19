@@ -37,14 +37,16 @@ namespace RealWheelPhysics.Client
                 .OrderBy(m => m.MaterialTypeName ?? "").ThenBy(m => m.Id.SubtypeName);
             foreach (var material in materials)
             {
+                var definition = material;
                 string id = material.Id.SubtypeName;
-                float game = material.Friction;
-                list.Controls.Add(Row(id, game, Settings.MinFriction, Settings.MaxFriction,
-                    () => Settings.MaterialFriction(id, game), v => Settings.SetMaterial(id, Math.Abs(v - game) < 0.005f ? (float?)null : v)));
+                float byDefault = Settings.DefaultFriction(material);
+                // the default is kept as no setting at all, so a later default reaches it
+                list.Controls.Add(Row(id, material.Friction, Settings.MinFriction, Settings.MaxFriction,
+                    () => Settings.MaterialFriction(definition), v => Settings.SetMaterial(id, Math.Abs(v - byDefault) < 0.005f ? (float?)null : v)));
             }
             Controls.Add(list);
 
-            Controls.Add(new MyGuiControlButton(new Vector2(0f, Height / 2f - 0.05f), text: new StringBuilder("Game values"),
+            Controls.Add(new MyGuiControlButton(new Vector2(0f, Height / 2f - 0.05f), text: new StringBuilder("Defaults"),
                 onButtonClick: _ => { Settings.ResetAll(); CloseScreen(); MyGuiSandbox.AddScreen(new SettingsScreen()); }));
         }
 

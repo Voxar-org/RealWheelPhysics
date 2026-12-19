@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Security;
+using VRage.Game;
 using VRage.FileSystem;
 using VRage.Input;
 
@@ -37,11 +38,18 @@ namespace RealWheelPhysics
 
         private static string Path => System.IO.Path.Combine(MyFileSystem.UserDataPath, "Storage", "RealWheelPhysics.cfg");
 
-        // a voxel material's friction for wheels: the player's value, or the game's
-        internal static float MaterialFriction(string subtypeId, float gameValue) =>
-            subtypeId != null && materials.TryGetValue(subtypeId, out float value) ? value : gameValue;
+        // ice grips at least this much unless the player sets otherwise: the game gives most of its ice 0.15, slippery
+        // past what is fun to drive on (VoxelMaterials: Ice_01-03, AlienIce, AlienIce_03, IceEuropa2 0.15, TritonIce 0.35;
+        // the planets' Ice 0.65 keeps its own)
+        internal const float IceFriction = 0.5f;
 
-        internal static bool HasMaterial(string subtypeId) => materials.ContainsKey(subtypeId);
+        // a voxel material's friction for wheels when the player has not set it: the game's, ice at least IceFriction
+        internal static float DefaultFriction(MyVoxelMaterialDefinition material) =>
+            material.MaterialTypeName == "Ice" ? Math.Max(material.Friction, IceFriction) : material.Friction;
+
+        // a voxel material's friction for wheels: the player's value, or the default
+        internal static float MaterialFriction(MyVoxelMaterialDefinition material) =>
+            materials.TryGetValue(material.Id.SubtypeName, out float value) ? value : DefaultFriction(material);
 
         internal static void SetMaterial(string subtypeId, float? value)
         {
@@ -53,11 +61,12 @@ namespace RealWheelPhysics
             materials = copy;
         }
 
+        // the plugin's defaults: no material set by the player, blocks 1, the default dust
         internal static void ResetAll()
         {
             materials = new Dictionary<string, float>();
             BlockFriction = 1f;
-            Dust = 1f;
+            Dust = DefaultDust;
         }
 
         private static float Clamp(float value) => Math.Max(MinFriction, Math.Min(MaxFriction, value));

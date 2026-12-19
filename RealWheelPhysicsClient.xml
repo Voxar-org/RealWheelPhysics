@@ -15,7 +15,7 @@
 
     <Description>Wheels grip like rubber tyres. Rovers no longer fly off flat ice for no reason, slide down rock slopes or spin their wheels on the spot.
 
-- Friction is rubber times the ground: ice 0.15, rock 1.0, instead of the game's up to 35 times that.
+- Friction is rubber times the ground: ice 0.50, rock 1.0, instead of the game's up to 35 times that.
 - The drive pushes as hard as each tyre grips. Anti-spin can be switched off per wheel in its suspension's terminal.
 - Wheels collide at their tyres' centres, so rovers have the track width they look like they have.
 - Dust comes from under the tyres instead of behind them, sized to the tyre.

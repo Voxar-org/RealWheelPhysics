@@ -6,7 +6,7 @@ rock slopes or spin their wheels on the spot.
 - **Friction is rubber times the ground.** The game turns a suspension's Friction setting into a wheel friction of up to
   35 and multiplies it by the ground's: at 80 % a tyre grips ice with about 5 and rock with about 34, where rubber
   manages about 1. A rover sliding sideways in a turn then stops dead on one tyre, pivots over it and is thrown into the
-  air. Here the same setting ends at 1.0, so ice (0.15) is slippery and rock (1.0) is not.
+  air. Here the same setting ends at 1.0, so ice (0.50) is slippery and rock (1.0) is not.
 - **The drive pushes as hard as each tyre grips.** Anti-spin can be switched off per wheel in its suspension's terminal.
 - **Wheels collide at their tyres' centres.** The game's collision spheres sit inboard of the tyres, so a rover's track
   is narrower than its tyres and it tips easily. Here they keep the game's size and move to the tyres' real track
@@ -30,6 +30,8 @@ Type `/realwheelphysics` in chat, or use Pulsar's settings button:
 - **Dust size**: the size of the dust a small 3×3 wheel throws up, times the game's (0 to 1); bigger tyres throw up
   more, in proportion.
 - **Blocks** and every **voxel material**: the friction a tyre gets on it, with the game's value beside it (0 to 1.5).
+  Ice grips at least 0.50 unless set otherwise: the game gives most of its ice 0.15, slippery past what is fun to drive
+  on. **Defaults** puts everything back to these defaults.
 
 Changes act at once and are saved to `Storage/RealWheelPhysics.cfg` in the game's user data when the window closes. A
 server reads the same file from its own user data; write it there by hand or copy it from a client.

@@ -100,7 +100,7 @@ namespace RealWheelPhysics
             {
                 // rubber x ground; the ground material read at this callback's point: the points lie in one tyre patch
                 var material = new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial;
-                friction = wheel.Friction * (material == null ? 1f : Settings.MaterialFriction(material.Id.SubtypeName, material.Friction));
+                friction = wheel.Friction * (material == null ? 1f : Settings.MaterialFriction(material));
             }
             else if (other is MyCubeGrid)
                 friction = wheel.Friction * Settings.BlockFriction;
