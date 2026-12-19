@@ -57,9 +57,14 @@ namespace RealWheelPhysics
         // within 60 degrees of that way, as ground does under the tyre, also ground rising outward under its outer edge
         private const float CarryShare = 0.5f;
 
-        // whether a contact lies past either of the tyre's faces, where the tyre is not. along: the contact point along the
-        // axle (the model's Y); axleMin, axleMax: the tyre's faces the same way
-        internal static bool PastFaces(float along, float axleMin, float axleMax) => along < axleMin || along > axleMax;
+        // how far past the tyre's face the cut lies: there the body's face (at the tyre's) has met what comes in from the
+        // side, before the sphere lets it go
+        private const float CutMargin = BodyRounding;
+
+        // whether a contact lies past the cut beyond either of the tyre's faces, where the tyre is not. along: the contact
+        // point along the axle (the model's Y); axleMin, axleMax: the tyre's faces the same way
+        internal static bool PastFaces(float along, float axleMin, float axleMax) =>
+            along < axleMin - CutMargin || along > axleMax + CutMargin;
 
         // whether a contact on the sphere is to be switched off: past either of the tyre's faces, where the tyre is not,
         // and not carrying the wheel (a block beside it, a character standing on it).
@@ -73,8 +78,7 @@ namespace RealWheelPhysics
         // from the sphere's centre to where it touches (supportNormal and axle the same way round as the wheel's model Y)
         internal static bool SupportBesideTyre(Vector3 supportNormal, Vector3 axle, float axleMin, float axleMax, float radius)
         {
-            float along = SphereCentre(axleMin, axleMax) + Vector3.Dot(supportNormal, axle) * radius;
-            return along < axleMin || along > axleMax;
+            return PastFaces(SphereCentre(axleMin, axleMax) + Vector3.Dot(supportNormal, axle) * radius, axleMin, axleMax);
         }
 
         // whether a contact's push carries the wheel (Carry)

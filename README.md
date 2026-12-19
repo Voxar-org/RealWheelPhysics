@@ -64,8 +64,8 @@ what the wheels did.
   4 frames for this; the game's own contact handling (dust, trails, sounds) still gets only its 2 callbacks per
   contact point.
 - Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
-  the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; there,
-  where the tyre is not, every contact that does not push the wheel the way its suspension gives (within 60°) is
+  the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; from
+  5 cm past them, where the tyre is not and the body's face has met what comes in from the side, every contact that does not push the wheel the way its suspension gives (within 60°) is
   switched off: rocks, walls and blocks beside it, and the ground under a wheel tilted more than 60° against it (a rover
   on its side). Ground or a grid rising toward the side still holds it up. Each contact is decided again at every
   callback, so a rover righted from its side gets its spheres back. A character's contacts there are switched off too; the game would still hold it up with a second support check that
