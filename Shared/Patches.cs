@@ -4,6 +4,7 @@ using System.Threading;
 using System;
 using HarmonyLib;
 using Havok;
+using VRage.Game;
 using Sandbox.Engine.Physics;
 using Sandbox.Game.Entities.Blocks;
 using Sandbox.Game.Entities.Cube;
@@ -105,10 +106,10 @@ namespace RealWheelPhysics
             var other = value.GetOtherEntity(grid) as MyEntity;
             float rubber = WheelMode.Rubber(wheel);
             float friction;
-            if (other is MyVoxelBase)
+            if (other is MyVoxelBase voxel)
             {
-                // rubber x ground; the ground material read at this callback's point: the points lie in one tyre patch
-                var material = new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial;
+                // rubber x ground
+                var material = GroundMaterial(wheel, grid, voxel, ref value);
                 friction = rubber * (material == null ? 1f : Settings.MaterialFriction(material));
             }
             else if (other is MyCubeGrid)
@@ -132,6 +133,23 @@ namespace RealWheelPhysics
             // Traction.CallbackDelay frames, so a changed setting and the slide reach lasting contacts within that.
             var point = value.ContactProperties;
             point.Friction = friction;
+        }
+
+        // The voxel material under the tyre. Read at one callback's point (the points lie in one tyre patch) and kept for
+        // Traction.CallbackDelay frames: the lookup (MyGridContactInfo.VoxelSurfaceMaterial) took 12 us alone, and 200 us
+        // each with 50 rovers at 30 m/s calling it at every callback from Havok's threads at once: 984 a step, 200 ms
+        // summed over the threads, physics 51 ms a frame against 8.5 with the game's wheels. Kept
+        // this long, a tyre takes a new material at most 4 frames late, 2 m at 30 m/s; voxel materials change over metres.
+        private static MyVoxelMaterialDefinition GroundMaterial(MyWheel wheel, MyCubeGrid grid, MyVoxelBase voxel, ref HkContactPointEvent value)
+        {
+            var state = WheelMode.StateOf(wheel);
+            ulong frame = MySandboxGame.Static.SimulationFrameCounter;
+            var reading = state.Ground;
+            if (reading != null && reading.Voxel == voxel && frame - reading.Frame < Traction.CallbackDelay)
+                return reading.Material;
+            var material = new MyGridContactInfo(ref value, grid, voxel).VoxelSurfaceMaterial;
+            state.Ground = new WheelMode.GroundReading(voxel, material, frame);
+            return material;
         }
 
         // returns whether the game handles this callback too

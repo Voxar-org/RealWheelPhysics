@@ -39,6 +39,24 @@ namespace RealWheelPhysics
             internal volatile bool Listed;
             // whether the wheel's Friction is on the plugin's 0-1 scale (1) or the game's 0-35 (0)
             internal int FrictionScaled;
+            // the ground material under the tyre, read at most once per Traction.CallbackDelay frames (Patches.SetFriction)
+            internal volatile GroundReading Ground;
+        }
+
+        // A voxel material read under a tyre: the voxel it was read on and the frame. Replaced whole, never changed, so a
+        // callback on any of Havok's threads reads a consistent one.
+        internal sealed class GroundReading
+        {
+            internal readonly MyVoxelBase Voxel;
+            internal readonly VRage.Game.MyVoxelMaterialDefinition Material;
+            internal readonly ulong Frame;
+
+            internal GroundReading(MyVoxelBase voxel, VRage.Game.MyVoxelMaterialDefinition material, ulong frame)
+            {
+                Voxel = voxel;
+                Material = material;
+                Frame = frame;
+            }
         }
 
         private static readonly ConditionalWeakTable<MyWheel, State> States = new ConditionalWeakTable<MyWheel, State>();
