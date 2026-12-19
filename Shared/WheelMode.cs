@@ -146,7 +146,7 @@ namespace RealWheelPhysics
             string error = Settings.TrySave();
             if (Game.IsDedicated)
                 return;
-            MyAPIGateway.Utilities?.ShowNotification(enabled ? "Wheel physics: Real Wheel Physics" : "Wheel physics: game", 2000, "White");
+            MyAPIGateway.Utilities?.ShowNotification(enabled ? "Real Wheel Physics" : "Keen Wheel Physics", 2000, "White");
             if (error != null)
                 MyAPIGateway.Utilities?.ShowNotification("Real Wheel Physics settings not saved: " + error, 5000, "Red");
         }
