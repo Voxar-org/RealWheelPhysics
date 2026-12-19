@@ -8,8 +8,8 @@ namespace RealWheelPhysics
 {
     // The game narrows a wheel's steering with the vehicle's speed (MyMotorSuspension.Steer; maxSpeedRatio, s: speed
     // against the grid's top speed): its angle toward a tenth, and its rate to 0.2 + 0.8 x (1 - s)^3 of the full. With
-    // Settings.FullSteering the angle stays whole and the rate slows less, 0.2 + 0.8 x (1 - s): at half the top speed 60 %
-    // against the game's 30 %. Steering twice as fast at a standstill (the ratio's second read) stays.
+    // Settings.FullSteering the angle stays whole and the rate slows less, 0.2 + 0.8 x (1 - s)^2: at half the top speed
+    // 40 % against the game's 30 %. Steering twice as fast at a standstill (the ratio's second read) stays.
     [HarmonyPatch(typeof(MyMotorSuspension), nameof(MyMotorSuspension.Steer))]
     internal static class SteeringPatch
     {
@@ -39,6 +39,12 @@ namespace RealWheelPhysics
             return On ? 0f : maxSpeedRatio;
         }
 
-        private static float RateShare(float share) => On ? 1f - Math.Max(0f, Math.Min(1f, speedRatio)) : share;
+        private static float RateShare(float share)
+        {
+            if (!On)
+                return share;
+            float still = 1f - Math.Max(0f, Math.Min(1f, speedRatio));
+            return still * still;
+        }
     }
 }

@@ -31,7 +31,7 @@ Type `/realwheelphysics` in chat, or use Pulsar's settings button:
 - **Shift: no anti-spin** (on by default): while Shift is held, anti-spin is off on the wheels of the grid you control
   whose steering is off; the steering wheels keep it.
 - **Full steering at speed** (off by default): steering keeps its full angle at any speed, and turns slower with
-  speed only linearly: at half the top speed 60 % of its rate. The game narrows the angle toward a tenth of the
+  speed less: at half the top speed 40 % of its rate. The game narrows the angle toward a tenth of the
   wheel's max steer angle and slows the rate to 30 % there.
 - **Dust size**: the size of the dust a small 3×3 wheel throws up, times the game's (0 to 1); bigger tyres throw up
   more, in proportion.
