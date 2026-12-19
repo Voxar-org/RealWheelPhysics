@@ -24,7 +24,7 @@ Rovers no longer fly off flat ice for no reason.
 
 Type `/realwheelphysics` in chat, or use Pulsar's settings button:
 
-- **Game wheel physics**: switches between this plugin's wheels and the game's own, to compare.
+- **Enable Real Wheel Physics**: switches between this plugin's wheels and the game's own, to compare.
 - **Switch key**: the key that does the same in the game, pressed on its own (not in a menu or the chat). By default
   the key right of L (' on a US keyboard, Ä on a Swedish one), which neither the game nor Rich HUD uses. Click the
   button, then press a key; Escape keeps the old one.

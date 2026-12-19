@@ -27,7 +27,7 @@ namespace RealWheelPhysics.Client
             AddCaption("Real Wheel Physics");
 
             float top = -Height / 2f + 0.06f;
-            Controls.Add(CheckRow("Game wheel physics", top + 0.04f + RowHeight / 2f, () => !Settings.Enabled, on => WheelMode.Set(!on)));
+            Controls.Add(CheckRow("Enable Real Wheel Physics", top + 0.04f + RowHeight / 2f, () => Settings.Enabled, on => WheelMode.Set(on)));
             Controls.Add(KeyRow("Switch key", top + 0.04f + RowHeight * 1.5f));
             Controls.Add(CheckRow("Shift: no anti-spin", top + 0.04f + RowHeight * 2.5f, () => Settings.ShiftTurnsAntiSpinOff, on => Settings.ShiftTurnsAntiSpinOff = on));
             float listTop = top + 0.04f + 3f * RowHeight + 0.01f, listHeight = Height - 0.24f - 3f * RowHeight - 0.01f;
