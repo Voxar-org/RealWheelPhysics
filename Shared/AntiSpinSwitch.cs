@@ -27,12 +27,12 @@ namespace RealWheelPhysics
         // thread by the client; null otherwise, and always on a server
         internal static MyCubeGrid Held = null;
 
-        // whether anti-spin is held off for this suspension: on the controlled grid or one joined to it by rotors, hinges
-        // or pistons, while Shift is held
+        // whether anti-spin is held off for this suspension: on the controlled grid, while Shift is held. A cockpit drives
+        // only its own grid's wheels (MyShipController.GridWheels), not those of grids joined to it.
         internal static bool HeldOff(MyMotorSuspension suspension)
         {
             var held = Held;
-            return held != null && MyCubeGridGroups.Static.Mechanical.HasSameGroup(suspension.CubeGrid, held);
+            return held != null && suspension.CubeGrid == held;
         }
 
         internal static bool IsOn(MyMotorSuspension suspension)
