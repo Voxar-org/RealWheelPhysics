@@ -8,11 +8,10 @@ using Xunit.Abstractions;
 namespace RealWheelPhysicsTests
 {
     // Voxels meet the wheel as grids and characters do (WheelShape.SwitchedOff): the sphere lets go of everything 5 cm
-    // past the tyre's faces, the tyre's body keeps only what meets its flat face. A wheel tilted far over against the
-    // ground (a rover on its side) had its sphere reach past the tyre's face, lower than the tyre: on the sphere alone the
-    // tyre hovered (the Wallaroo at 69 degrees on the ice in game: its tyre's centre 0.72 above the ground, its rim 0.09
-    // short of it). Tilted between about 35 and 60 degrees neither shape holds it: the test at 55 and the righting fall
-    // through the ground.
+    // past the tyre's faces, the tyre's body keeps all it meets. A wheel tilted far over against the ground (a rover on
+    // its side) had its sphere reach past the tyre's face, lower than the tyre: on the sphere alone the tyre hovered (the
+    // Wallaroo at 69 degrees on the ice in game: its tyre's centre 0.72 above the ground, its rim 0.09 short of it). Tilted
+    // past the cut (its contact past 5 cm beyond the face: 34 degrees for the Wallaroo) the body's rim and face take it.
     public class LyingWheelTests
     {
         private readonly ITestOutputHelper output;
@@ -28,7 +27,7 @@ namespace RealWheelPhysicsTests
             var m = wheel.GetRigidBodyMatrix();
             var properties = e.ContactProperties;
             properties.IsDisabled = WheelShape.SwitchedOff(onBody, e.ContactPoint.Position - Vector3.Transform(modelOrigin, m),
-                Vector3.TransformNormal(Vector3.UnitY, m), axleMin, axleMax, sphereRadius);
+                e.ContactPoint.Normal, Vector3.TransformNormal(Vector3.UnitY, m), axleMin, axleMax, sphereRadius);
         }
 
         // the model's Y (the axle) turned lean degrees out of level; its -X the way the suspension gives (up when level)
@@ -69,7 +68,8 @@ namespace RealWheelPhysicsTests
             return (m.Translation + m.Up * WheelShape.SphereCentre(AxleMin, AxleMax)).Y;
         }
 
-        // where the tyre's centre rests: on the body's rim and face tilted past 60 degrees, else on the sphere. The rim's furthest
+        // where the tyre's centre rests: on the body's rim and face once the sphere's contact lies past the cut, else on the
+        // sphere. The rim's furthest
         // point that way, worked out on its own: the body 0.17 smaller than the sphere (WheelShape.BodyClearance), its
         // faces 0.05 inside the tyre's (WheelShape.VoxelMargin), radius and half width less the 5 cm rounding, plus the
         // rounding.
@@ -77,12 +77,15 @@ namespace RealWheelPhysicsTests
         {
             float a = MathHelper.ToRadians(lean), rounding = 0.05f, half = (AxleMax - AxleMin) / 2f - 0.05f, body = Radius - 0.17f;
             float rim = (body - rounding) * (float)Math.Cos(a) + (half - rounding) * (float)Math.Sin(a) + rounding;
-            return (lean > 60f ? rim : Radius) + BoxRounding;
+            float sphereContact = (AxleMin + AxleMax) / 2f + Radius * (float)Math.Sin(a); // along the axle
+            return (sphereContact > AxleMax + 0.05f ? rim : Radius) + BoxRounding;
         }
 
         [Theory]
         [InlineData(0f)]
         [InlineData(30f)]
+        [InlineData(33f)]
+        [InlineData(40f)]
         [InlineData(55f)]
         [InlineData(65f)]
         [InlineData(75f)]

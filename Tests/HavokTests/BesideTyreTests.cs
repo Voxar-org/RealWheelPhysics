@@ -41,7 +41,7 @@ namespace RealWheelPhysicsTests
         private static void SwitchOffBesideTyre(HkRigidBody wheel, ref HkContactPointEvent e, ref int switchedOff)
         {
             Matrix m = wheel.GetRigidBodyMatrix();
-            if (WheelShape.SwitchedOff(false, e.ContactPoint.Position - m.Translation, m.Up, AxleMin, AxleMax, Radius))
+            if (WheelShape.SwitchedOff(false, e.ContactPoint.Position - m.Translation, e.ContactPoint.Normal, m.Up, AxleMin, AxleMax, Radius))
             {
                 var properties = e.ContactProperties;
                 properties.IsDisabled = true;

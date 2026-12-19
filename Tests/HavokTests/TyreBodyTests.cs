@@ -39,7 +39,7 @@ namespace RealWheelPhysicsTests
             wheel.ContactPointCallback += (ref HkContactPointEvent e) =>
             {
                 bool onBody = (e.GetShapeKey(e.Base.BodyA == wheel ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
-                bool off = WheelShape.SwitchedOff(onBody, e.ContactPoint.Position, Axle, AxleMin, AxleMax, Radius);
+                bool off = WheelShape.SwitchedOff(onBody, e.ContactPoint.Position, e.ContactPoint.Normal, Axle, AxleMin, AxleMax, Radius);
                 if (off)
                 {
                     var properties = e.ContactProperties;

@@ -186,7 +186,8 @@ namespace RealWheelPhysics
             if (tyre == null || physics == null || !TyreSpherePatch.SphereOf(modelAsset, out float sphere))
                 return false;
             var model = wheel.WorldMatrix;
-            return WheelShape.SwitchedOff(onBody, (Vector3)(physics.ClusterToWorld(value.ContactPoint.Position) - model.Translation),
+            var contact = value.ContactPoint;
+            return WheelShape.SwitchedOff(onBody, (Vector3)(physics.ClusterToWorld(contact.Position) - model.Translation), contact.Normal,
                 (Vector3)model.Up, tyre.AxleMin, tyre.AxleMax, sphere);
         }
 

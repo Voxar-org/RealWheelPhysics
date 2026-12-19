@@ -73,9 +73,10 @@ what the wheels did.
   support was only the sphere past a tyre's face skips that check, and falls.
 - The tyre's body: a sphere cannot fill a tyre, and a flat side pressed against the wheel meets the sphere at its pole,
   past the tyre's face. Each wheel also gets a cylinder across the tyre's width, 0.17 m smaller than the sphere so flat
-  ground stays out of Havok's reach. It keeps only contacts on its flat face, what comes in from the side or the ground
-  under a wheel lying on its side; its segmented tread and rim touch nothing. A contact's shape key names the shape it
-  touched. A sphere and not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel
+  ground stays out of Havok's reach. It takes what the sphere lets go of: what comes in from the side, and the ground
+  under a wheel tilted past the cut (on its rim) or lying on its side (on its face). Where the sphere would meet the
+  same ground inside the cut, the cylinder lets go of it, so a wheel righted from its side goes back onto its sphere. A contact's shape key names the
+  shape it touched. A sphere and not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel
   restitution bounces each one, so a rover on cylinders bobs.
 - Voxels collide 5 cm above their drawn surface (the game's convex radius), grid blocks at theirs: the wheel's
   cylinders lie 5 cm inside the tyre they stand for, so on voxels it rests on the drawn ground, and against a block they

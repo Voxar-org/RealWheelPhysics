@@ -20,9 +20,10 @@ namespace RealWheelPhysics
     // out where the tyre is not. So a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width,
     // smaller than the sphere so flat ground stays out of its reach. The two share the contacts (Patches), voxels as
     // grids, floating objects and characters (SwitchedOff): the sphere takes everything up to the cut 5 cm past the
-    // tyre's faces, the body only what meets its flat face, what comes in from the side. Its segmented tread and rim
-    // touch nothing. A flat side meets the sphere at its pole, past the tyre's face, so without the body a grid pressed
-    // against the wheel's side would pass through.
+    // tyre's faces, the body everything it meets: what comes in from the side, and the ground under a wheel tilted past
+    // the cut (on its rim) or lying on its side (on its face). Upright its tread stays out of the ground's reach. A flat
+    // side meets the sphere at its pole, past the tyre's face, so without the body a grid pressed against the wheel's
+    // side would pass through.
     internal static class WheelShape
     {
         // the wheel's shapes in its grid shape, in this order: a contact's shape key names the shape in its low 4 bits
@@ -101,20 +102,24 @@ namespace RealWheelPhysics
         internal static bool PastFaces(float along, float axleMin, float axleMax) =>
             along < axleMin - CutMargin || along > axleMax + CutMargin;
 
-        // whether a contact is to be switched off (onBody: on the body, else on the sphere): on the sphere past the cut,
-        // where the tyre is not; on the body anywhere but its flat face, so its segmented tread and rim touch nothing.
-        // Judged by the point's place, not the contact's normal, which the edges of voxel triangles turn anywhere: offset
-        // from the model's origin, axle the model's Y. Within half the rounding of the face's edge counts as the face: the
-        // face's corners lie there, where Havok puts a flat face's contacts.
-        internal static bool SwitchedOff(bool onBody, Vector3 offset, Vector3 axle, float axleMin, float axleMax, float sphereRadius)
+        // whether a contact is to be switched off: on the sphere past the cut, where the tyre is not; on the body where the
+        // sphere would meet the same surface inside the cut, so the sphere takes it. The body catches what the sphere lets
+        // go of (what comes in from the side, the ground under a wheel tilted past the cut) and leaves it the rest: with
+        // both holding the ground, Havok gave a sphere contact switched back on no impulse, and a wheel righted from its
+        // side stayed on its body (LyingWheelTests). offset: the contact point from the model's origin; normal: the
+        // contact's (either sign); axle: the model's Y.
+        internal static bool SwitchedOff(bool onBody, Vector3 offset, Vector3 normal, Vector3 axle, float axleMin, float axleMax,
+            float sphereRadius)
         {
-            float along = Vector3.Dot(offset, axle);
             if (!onBody)
-                return PastFaces(along, axleMin, axleMax);
-            float face = (axleMax - axleMin) / 2f - VoxelMargin, radius = BodyRadius(sphereRadius); // the body's (TyreBody)
-            float rounding = Math.Min(Rounding(-face, face), radius / 4f);
-            bool onFace = Math.Abs(along - SphereCentre(axleMin, axleMax)) > face - rounding;
-            return !onFace || (offset - axle * along).Length() > radius - rounding / 2f;
+                return PastFaces(Vector3.Dot(offset, axle), axleMin, axleMax);
+            float centre = SphereCentre(axleMin, axleMax);
+            if (Vector3.Dot(normal, axle * centre - offset) < 0f)
+                normal = -normal; // toward the wheel: the sphere meets the surface at its centre less its radius that way
+            float length = normal.Length();
+            if (length <= 0f)
+                return false;
+            return !PastFaces(centre - sphereRadius * Vector3.Dot(normal, axle) / length, axleMin, axleMax);
         }
 
         // whether a character standing on the sphere touches it past either of the tyre's faces: its support normal points
