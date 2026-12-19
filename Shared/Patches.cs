@@ -135,11 +135,11 @@ namespace RealWheelPhysics
             if (!Settings.Enabled)
                 return true; // the game's own handling of every callback its limit lets through
             var other = value.Base.GetOtherEntity(grid, out bool wheelIsA) as MyEntity;
-            // the sphere carries the wheel; the tyre's body takes everything else (WheelShape)
+            // the sphere takes everything up to the cut past the tyre's faces, the body what meets its flat face (WheelShape)
             bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
                 && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
-            // decided again at every callback: a contact that stopped carrying the wheel can carry it again (a rover righted
-            // from its side onto ground its sphere touched past the tyre's face)
+            // decided again at every callback: a contact moves across the cut as the wheel turns (a rover righted from its
+            // side brings ground back under its spheres)
             var properties = value.ContactProperties;
             properties.IsDisabled = SwitchedOff(wheel, grid, ref value, onBody); // as MyCharacter switches off a ladder's contacts
             if (properties.IsDisabled)
@@ -165,30 +165,17 @@ namespace RealWheelPhysics
             return runGame;
         }
 
-        // whether this contact is not the shape's to take (WheelShape), voxels as anything else: on the tyre's body, one that
-        // carries the wheel (the sphere's); on the sphere past the tyre's faces, one that does not carry the wheel (something
-        // beside or on the wheel where the tyre is not, the body's).
+        // whether this contact is not the shape's to take (WheelShape.SwitchedOff)
         private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value, bool onBody)
         {
-            var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
-            if (tyre == null)
-                return false;
+            string modelAsset = wheel.BlockDefinition.Model;
+            var tyre = TyreModel.Of(modelAsset);
             var physics = grid.Physics;
-            var suspension = wheel.Stator;
-            if (physics == null || suspension == null)
+            if (tyre == null || physics == null || !TyreSpherePatch.SphereOf(modelAsset, out float sphere))
                 return false;
             var model = wheel.WorldMatrix;
-            var contact = value.ContactPoint;
-            Vector3D point = physics.ClusterToWorld(contact.Position);
-            float along = (float)Vector3D.Dot(point - model.Translation, model.Up);
-            if (!onBody && !WheelShape.PastFaces(along, tyre.AxleMin, tyre.AxleMax))
-                return false; // the sphere takes everything under the tyre
-            Vector3D centre = model.Translation + model.Up * WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax);
-            // the suspension moves the wheel along its block's Forward, toward the vehicle: the wheel hangs at the
-            // suspension's dummy + Forward x Height, Height negative (MyMotorSuspension.FillConstraintData)
-            float carry = WheelShape.Carry(contact.Normal, (Vector3)(point - centre), Vector3.Zero,
-                (Vector3)suspension.WorldMatrix.Forward, (Vector3)model.Up);
-            return onBody ? WheelShape.Carries(carry) : WheelShape.BesideTyre(along, tyre.AxleMin, tyre.AxleMax, carry);
+            return WheelShape.SwitchedOff(onBody, (Vector3)(physics.ClusterToWorld(value.ContactPoint.Position) - model.Translation),
+                (Vector3)model.Up, tyre.AxleMin, tyre.AxleMax, sphere);
         }
 
         // counts this callback of its contact point for the game; false past the game's own limit
@@ -212,6 +199,7 @@ namespace RealWheelPhysics
     {
         private static readonly Dictionary<string, HkShape[]> Shapes = new Dictionary<string, HkShape[]>();
         private static readonly Dictionary<string, float> Radii = new Dictionary<string, float>();
+        private static readonly Dictionary<string, HkShape[]> Loose = new Dictionary<string, HkShape[]>();
 
         // the radius of the sphere the model's wheels have from this plugin; false while none has been built
         internal static bool SphereOf(string model, out float radius)
@@ -233,14 +221,31 @@ namespace RealWheelPhysics
 
         private static void Prefix(MySlimBlock block, ref HkShape[] shapes)
         {
-            if (!Settings.Enabled || !(block.FatBlock is MyWheel wheel) || WheelMode.WheelOf(block.CubeGrid) != wheel
-                || shapes == null || shapes.Length != 1)
-                return; // a wheel off a suspension, or with more blocks on its grid, keeps the game's collision
+            if (!Settings.Enabled || !(block.FatBlock is MyWheel wheel) || shapes == null || shapes.Length != 1)
+                return;
             float radius = SphereRadius(shapes[0]);
             if (float.IsNaN(radius))
                 return;
             string model = block.BlockDefinition.Model;
             HkShape[] tyre;
+            if (!wheel.m_isSuspensionMounted)
+            {
+                // off its suspension: the tyre as a cylinder, no contacts switched off (its grid is no wheel's, Apply)
+                lock (Shapes)
+                {
+                    if (!Loose.TryGetValue(model, out tyre))
+                    {
+                        var tyreModel = TyreModel.Of(model);
+                        Loose[model] = tyre = tyreModel == null ? null : WheelShape.LooseTyre(tyreModel.AxleMin, tyreModel.AxleMax, radius,
+                            tyreModel.Low.End, tyreModel.Low.Radius, tyreModel.High.End, tyreModel.High.Radius);
+                    }
+                }
+                if (tyre != null)
+                    shapes = tyre;
+                return;
+            }
+            if (WheelMode.WheelOf(block.CubeGrid) != wheel)
+                return; // on a suspension with more blocks on its grid: the game's collision
             lock (Shapes)
             {
                 if (!Shapes.TryGetValue(model, out tyre))

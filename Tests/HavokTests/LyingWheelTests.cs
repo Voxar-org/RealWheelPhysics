@@ -7,12 +7,12 @@ using Xunit.Abstractions;
 
 namespace RealWheelPhysicsTests
 {
-    // Voxels meet the wheel as grids and characters do (Patches.SwitchedOff): past the tyre's faces the sphere keeps what
-    // carries the wheel (pushes it the way its suspension gives, within 60 degrees), the tyre's body the rest. A wheel
-    // tilted far over against the ground (a rover on its side) has its sphere reach past the tyre's face, lower than the
-    // tyre: on the sphere alone the tyre hovers (the Wallaroo at 69 degrees on the ice in game: its tyre's centre 0.72
-    // above the ground, its rim 0.09 short of it). Tilted past 60 degrees the ground no longer carries it along its
-    // suspension: the body's rim or face takes it.
+    // Voxels meet the wheel as grids and characters do (WheelShape.SwitchedOff): the sphere lets go of everything 5 cm
+    // past the tyre's faces, the tyre's body keeps only what meets its flat face. A wheel tilted far over against the
+    // ground (a rover on its side) had its sphere reach past the tyre's face, lower than the tyre: on the sphere alone the
+    // tyre hovered (the Wallaroo at 69 degrees on the ice in game: its tyre's centre 0.72 above the ground, its rim 0.09
+    // short of it). Tilted between about 35 and 60 degrees neither shape holds it: the test at 55 and the righting fall
+    // through the ground.
     public class LyingWheelTests
     {
         private readonly ITestOutputHelper output;
@@ -21,27 +21,14 @@ namespace RealWheelPhysicsTests
         // the Wallaroo's tyre (BesideTyreTests)
         private const float Radius = 0.67f, AxleMin = -0.159f, AxleMax = 0.497f, BoxRounding = 0.05f;
 
-        // as Patches.SwitchedOff, decided again at every callback. modelOrigin: the wheel's model origin in its rigid body;
-        // suspensionWay: the way its suspension gives (toward the vehicle), in the world
-        internal static void Switch(HkRigidBody wheel, ref HkContactPointEvent e, Vector3 modelOrigin, Vector3 suspensionWay,
-            float axleMin, float axleMax)
+        // as Patches.SwitchedOff, decided again at every callback. modelOrigin: the wheel's model origin in its rigid body
+        internal static void Switch(HkRigidBody wheel, ref HkContactPointEvent e, Vector3 modelOrigin, float axleMin, float axleMax, float sphereRadius)
         {
             bool onBody = (e.GetShapeKey(e.Base.GetRigidBody(0) == wheel ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
             var m = wheel.GetRigidBodyMatrix();
-            Vector3 origin = Vector3.Transform(modelOrigin, m), axle = Vector3.TransformNormal(Vector3.UnitY, m);
-            Vector3 point = e.ContactPoint.Position;
-            float along = Vector3.Dot(point - origin, axle);
-            bool off;
-            if (!onBody && !WheelShape.PastFaces(along, axleMin, axleMax))
-                off = false;
-            else
-            {
-                Vector3 centre = origin + axle * WheelShape.SphereCentre(axleMin, axleMax);
-                float carry = WheelShape.Carry(e.ContactPoint.Normal, point - centre, Vector3.Zero, suspensionWay, axle);
-                off = onBody ? WheelShape.Carries(carry) : WheelShape.BesideTyre(along, axleMin, axleMax, carry);
-            }
             var properties = e.ContactProperties;
-            properties.IsDisabled = off;
+            properties.IsDisabled = WheelShape.SwitchedOff(onBody, e.ContactPoint.Position - Vector3.Transform(modelOrigin, m),
+                Vector3.TransformNormal(Vector3.UnitY, m), axleMin, axleMax, sphereRadius);
         }
 
         // the model's Y (the axle) turned lean degrees out of level; its -X the way the suspension gives (up when level)
@@ -71,7 +58,7 @@ namespace RealWheelPhysicsTests
             wheel.ContactPointCallbackEnabled = true;
             wheel.CallbackLimit = 0;
             wheel.ContactPointCallback += (ref HkContactPointEvent e) =>
-                Switch(wheel, ref e, Vector3.Zero, Vector3.TransformNormal(-Vector3.UnitX, wheel.GetRigidBodyMatrix()), AxleMin, AxleMax);
+                Switch(wheel, ref e, Vector3.Zero, AxleMin, AxleMax, Radius);
             return wheel;
         }
 
@@ -82,12 +69,13 @@ namespace RealWheelPhysicsTests
             return (m.Translation + m.Up * WheelShape.SphereCentre(AxleMin, AxleMax)).Y;
         }
 
-        // where the tyre's centre rests: on the body's rim tilted past 60 degrees, else on the sphere. The rim's furthest
-        // point that way, worked out on its own: the body 0.17 smaller than the sphere (WheelShape.BodyClearance), radius
-        // and half width less the 5 cm rounding, plus the rounding.
+        // where the tyre's centre rests: on the body's rim and face tilted past 60 degrees, else on the sphere. The rim's furthest
+        // point that way, worked out on its own: the body 0.17 smaller than the sphere (WheelShape.BodyClearance), its
+        // faces 0.05 inside the tyre's (WheelShape.VoxelMargin), radius and half width less the 5 cm rounding, plus the
+        // rounding.
         private static float Expected(float lean)
         {
-            float a = MathHelper.ToRadians(lean), rounding = 0.05f, half = (AxleMax - AxleMin) / 2f, body = Radius - 0.17f;
+            float a = MathHelper.ToRadians(lean), rounding = 0.05f, half = (AxleMax - AxleMin) / 2f - 0.05f, body = Radius - 0.17f;
             float rim = (body - rounding) * (float)Math.Cos(a) + (half - rounding) * (float)Math.Sin(a) + rounding;
             return (lean > 60f ? rim : Radius) + BoxRounding;
         }

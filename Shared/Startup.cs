@@ -21,6 +21,7 @@ namespace RealWheelPhysics
             try
             {
                 Settings.Load();
+                WheelShape.VoxelMargin = Sandbox.Game.MyPerGameSettings.PhysicsConvexRadius;
                 // looked up here rather than in a physics callback, where a missing game method would end the game
                 RuntimeHelpers.RunClassConstructor(typeof(WheelMode).TypeHandle);
                 RuntimeHelpers.RunClassConstructor(typeof(CharacterSupportPatch).TypeHandle);

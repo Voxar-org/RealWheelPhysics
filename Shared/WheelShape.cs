@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Havok;
 using VRageMath;
 
@@ -17,10 +19,10 @@ namespace RealWheelPhysics
     // A sphere cannot fill a tyre: near its faces the tyre's rim lies outside it, and past its faces the sphere sticks
     // out where the tyre is not. So a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width,
     // smaller than the sphere so flat ground stays out of its reach. The two share the contacts (Patches), voxels as
-    // grids, floating objects and characters: the sphere takes everything under the tyre and, past its faces, what
-    // carries the wheel (ground under it, a grid it rests on there); the body takes the rest (a rock, a wall or a block
-    // beside the tyre, a character on it, the ground under a wheel lying on its side). A flat side meets the sphere at its
-    // pole, past the tyre's face, so without the body a grid pressed against the wheel's side would pass through.
+    // grids, floating objects and characters (SwitchedOff): the sphere takes everything up to the cut 5 cm past the
+    // tyre's faces, the body only what meets its flat face, what comes in from the side. Its segmented tread and rim
+    // touch nothing. A flat side meets the sphere at its pole, past the tyre's face, so without the body a grid pressed
+    // against the wheel's side would pass through.
     internal static class WheelShape
     {
         // the wheel's shapes in its grid shape, in this order: a contact's shape key names the shape in its low 4 bits
@@ -38,24 +40,57 @@ namespace RealWheelPhysics
         // the body's rounding (Havok's usual convex radius), at most a quarter of the tyre's width
         private const float BodyRounding = 0.05f;
 
-        // the tyre's body: a cylinder from axleMin to axleMax along the axle (the model's Y), its radius
-        // the sphere's less BodyClearance; null when the tyre is too small for one
-        internal static HkShape? TyreBody(float sphereRadius, float axleMin, float axleMax)
+        private static float Rounding(float axleMin, float axleMax) => Math.Min(BodyRounding, (axleMax - axleMin) / 4f);
+
+        // voxels collide this far above their drawn surface (MyVoxelPhysicsBody: the mesh's convex radius), grid blocks at
+        // theirs (MyCubeBlockCollector shrinks them by it). The wheel's cylinders lie this far inside the tyre they stand
+        // for, so on voxels it rests on the drawn ground; against a grid they sit this far into it. The game's value,
+        // MyPerGameSettings.PhysicsConvexRadius, set at start (Startup).
+        internal static float VoxelMargin = 0.05f;
+
+        // the body's radius: the sphere's less BodyClearance
+        private static float BodyRadius(float sphereRadius) => sphereRadius - BodyClearance;
+
+        // the tyre's body: a cylinder across the tyre (axleMin to axleMax along the axle, the model's Y), its faces
+        // VoxelMargin inside the tyre's, radius BodyRadius; null when the tyre is too small for one
+        internal static HkShape? TyreBody(float sphereRadius, float axleMin, float axleMax) =>
+            Cylinder(axleMin + VoxelMargin, axleMax - VoxelMargin, BodyRadius(sphereRadius));
+
+        // a wheel off its suspension: a cylinder across the tyre, its faces VoxelMargin inside the tyre's (the model's Y),
+        // the radius of the sphere a mounted wheel of the model rolls on (sphereRadius, the game's), so loose and mounted
+        // wheels stand as high; and a capsule for each axle stub past the faces, from the tyre's face to the model's end,
+        // the stub's radius (too thin to lie VoxelMargin inside it). Null when the tyre is too small for one. Not driven,
+        // it needs no smooth roll.
+        // axleMin, axleMax: the tyre's faces; lowEnd, lowRadius and highEnd, highRadius: the model's end and the stub's
+        // radius past each (TyreModel; radius 0 for no stub)
+        internal static HkShape[] LooseTyre(float axleMin, float axleMax, float sphereRadius, float lowEnd, float lowRadius,
+            float highEnd, float highRadius)
         {
-            float radius = sphereRadius - BodyClearance;
-            float rounding = System.Math.Min(BodyRounding, (axleMax - axleMin) / 4f);
-            if (radius <= rounding || rounding <= 0f)
+            float m = VoxelMargin;
+            var tyreShape = Cylinder(axleMin + m, axleMax - m, sphereRadius);
+            if (!tyreShape.HasValue)
                 return null;
-            return new HkCylinderShape(new Vector3(0f, axleMin + rounding, 0f), new Vector3(0f, axleMax - rounding, 0f), radius - rounding, rounding);
+            var shapes = new List<HkShape> { tyreShape.Value };
+            if (lowRadius > 0f && axleMin - lowEnd > 2f * lowRadius)
+                shapes.Add(new HkCapsuleShape(new Vector3(0f, axleMin, 0f), new Vector3(0f, lowEnd + lowRadius, 0f), lowRadius));
+            if (highRadius > 0f && highEnd - axleMax > 2f * highRadius)
+                shapes.Add(new HkCapsuleShape(new Vector3(0f, axleMax, 0f), new Vector3(0f, highEnd - highRadius, 0f), highRadius));
+            return shapes.ToArray();
+        }
+
+        // a cylinder from low to high along the axle (the model's Y), its edges rounded by Havok's usual convex radius, at
+        // most a quarter of its length and of its radius; null for none (no length or no radius)
+        private static HkShape? Cylinder(float low, float high, float radius)
+        {
+            float rounding = Math.Min(Rounding(low, high), radius / 4f);
+            if (rounding <= 0f)
+                return null;
+            return new HkCylinderShape(new Vector3(0f, low + rounding, 0f), new Vector3(0f, high - rounding, 0f), radius - rounding, rounding);
         }
 
         // a sphere of the radius given, at centre along the axle (the model's Y), in model space
         internal static HkShape TyreSphere(float radius, float centre) =>
             new HkConvexTranslateShape(new HkSphereShape(radius), new Vector3(0f, centre, 0f), HkReferencePolicy.TakeOwnership);
-
-        // a contact carries the wheel when it pushes it the way its suspension gives (toward the vehicle): its normal
-        // within 60 degrees of that way, as ground does under the tyre, also ground rising outward under its outer edge
-        private const float CarryShare = 0.5f;
 
         // how far past the tyre's face the cut lies: there the body's face (at the tyre's) has met what comes in from the
         // side, before the sphere lets it go
@@ -66,33 +101,27 @@ namespace RealWheelPhysics
         internal static bool PastFaces(float along, float axleMin, float axleMax) =>
             along < axleMin - CutMargin || along > axleMax + CutMargin;
 
-        // whether a contact on the sphere is to be switched off: past either of the tyre's faces, where the tyre is not,
-        // and not carrying the wheel (a block beside it, a character standing on it).
-        // along: the contact point along the axle (the model's Y); axleMin, axleMax: the tyre's faces the same way;
-        // carry: the contact's push on the wheel (its normal toward the sphere's centre) along the way its suspension
-        // gives, across the axle (Carry)
-        internal static bool BesideTyre(float along, float axleMin, float axleMax, float carry) =>
-            PastFaces(along, axleMin, axleMax) && !Carries(carry);
+        // whether a contact is to be switched off (onBody: on the body, else on the sphere): on the sphere past the cut,
+        // where the tyre is not; on the body anywhere but its flat face, so its segmented tread and rim touch nothing.
+        // Judged by the point's place, not the contact's normal, which the edges of voxel triangles turn anywhere: offset
+        // from the model's origin, axle the model's Y. Within half the rounding of the face's edge counts as the face: the
+        // face's corners lie there, where Havok puts a flat face's contacts.
+        internal static bool SwitchedOff(bool onBody, Vector3 offset, Vector3 axle, float axleMin, float axleMax, float sphereRadius)
+        {
+            float along = Vector3.Dot(offset, axle);
+            if (!onBody)
+                return PastFaces(along, axleMin, axleMax);
+            float face = (axleMax - axleMin) / 2f - VoxelMargin, radius = BodyRadius(sphereRadius); // the body's (TyreBody)
+            float rounding = Math.Min(Rounding(-face, face), radius / 4f);
+            bool onFace = Math.Abs(along - SphereCentre(axleMin, axleMax)) > face - rounding;
+            return !onFace || (offset - axle * along).Length() > radius - rounding / 2f;
+        }
 
         // whether a character standing on the sphere touches it past either of the tyre's faces: its support normal points
         // from the sphere's centre to where it touches (supportNormal and axle the same way round as the wheel's model Y)
         internal static bool SupportBesideTyre(Vector3 supportNormal, Vector3 axle, float axleMin, float axleMax, float radius)
         {
             return PastFaces(SphereCentre(axleMin, axleMax) + Vector3.Dot(supportNormal, axle) * radius, axleMin, axleMax);
-        }
-
-        // whether a contact's push carries the wheel (Carry)
-        internal static bool Carries(float carry) => carry >= CarryShare;
-
-        // the share of a contact's push that carries the wheel: normal (either sign, as Havok gives it) turned toward the
-        // sphere's centre, along suspensionWay (the way the suspension gives) with the axle taken out
-        internal static float Carry(Vector3 normal, Vector3 point, Vector3 sphereCentre, Vector3 suspensionWay, Vector3 axle)
-        {
-            if (Vector3.Dot(normal, sphereCentre - point) < 0f)
-                normal = -normal;
-            Vector3 up = suspensionWay - axle * Vector3.Dot(suspensionWay, axle);
-            float length = up.Length();
-            return length > 0f ? Vector3.Dot(normal, up / length) : 1f; // no direction: counts as carrying, kept
         }
 
         // where the sphere sits along the axle: the middle of the tyre

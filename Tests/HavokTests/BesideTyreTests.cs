@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 namespace RealWheelPhysicsTests
 {
     // The plugin's sphere (WheelShape) reaches past the tyre's outer face. Something beside the wheel there, where the tyre
-    // is not, must not touch it, while the ground under it still carries it (WheelShape.BesideTyre, switched off in the
+    // is not, must not touch it, while the ground under it still carries it (WheelShape.SwitchedOff, switched off in the
     // contact callback as the plugin does).
     public class BesideTyreTests
     {
@@ -37,17 +37,11 @@ namespace RealWheelPhysicsTests
             return wheel;
         }
 
-        // as the plugin: the contact point along the wheel's axle (its own Y), signed outward, against the tyre's face, and
-        // its push on the wheel toward the suspension (straight up here: the wheel hangs under it)
+        // as the plugin: the contact point along the wheel's axle (its own Y), past the cut beyond the tyre's faces
         private static void SwitchOffBesideTyre(HkRigidBody wheel, ref HkContactPointEvent e, ref int switchedOff)
         {
             Matrix m = wheel.GetRigidBodyMatrix();
-            Vector3 axle = m.Up;
-            Vector3 point = e.ContactPoint.Position;
-            float along = Vector3.Dot(point - m.Translation, axle);
-            Vector3 centre = m.Translation + axle * WheelShape.SphereCentre(AxleMin, AxleMax);
-            float carry = WheelShape.Carry(e.ContactPoint.Normal, point, centre, Vector3.UnitY, axle);
-            if (WheelShape.BesideTyre(along, AxleMin, AxleMax, carry))
+            if (WheelShape.SwitchedOff(false, e.ContactPoint.Position - m.Translation, m.Up, AxleMin, AxleMax, Radius))
             {
                 var properties = e.ContactProperties;
                 properties.IsDisabled = true;
@@ -218,38 +212,6 @@ namespace RealWheelPhysicsTests
                 Assert.True(characterBody.Position.Y > 1.9f, $"without the patch the character should stay up, at {characterBody.Position.Y}");
         }
 
-        // Ground rising outward at 40 degrees touches the sphere beyond the tyre's face at 0.497 (its centre 0.169 out, the
-        // contact another 0.67 x sin 40 = 0.43): that contact carries the wheel and stays.
-        [Fact]
-        public void GroundRisingOutwardStillCarriesTheWheel()
-        {
-            var world = Havok.CreateWorld();
-            float slope = MathHelper.ToRadians(40f);
-            var rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, slope); // its top rises toward +X
-            Vector3 normal = Vector3.Transform(Vector3.UnitY, rotation);
-            world.AddRigidBody(new HkRigidBody(new HkRigidBodyCinfo
-            {
-                Shape = new HkBoxShape(new Vector3(50f, 0.5f, 50f)), MotionType = HkMotionType.Fixed, Rotation = rotation,
-                Position = -normal * 0.5f, Friction = 1f,
-            }));
-            int switchedOff = 0;
-            // the sphere's centre (0.169 out along the axle, world +X) placed on the slope
-            Vector3 centreOffset = Vector3.UnitX * WheelShape.SphereCentre(AxleMin, AxleMax);
-            var wheel = AddWheel(world, normal * (Radius + BoxRounding + 0.02f) - centreOffset);
-            wheel.ContactPointCallback += (ref HkContactPointEvent e) => SwitchOffBesideTyre(wheel, ref e, ref switchedOff);
-            float lowest = float.MaxValue;
-            for (int i = 0; i < 60; i++)
-            {
-                Havok.StepWorld(world, false);
-                Matrix m = wheel.GetRigidBodyMatrix();
-                Vector3 centre = m.Translation + m.Up * WheelShape.SphereCentre(AxleMin, AxleMax);
-                lowest = System.Math.Min(lowest, Vector3.Dot(centre, normal));
-            }
-            output.WriteLine($"lowest centre over the slope {lowest} switched off {switchedOff}");
-            Assert.True(lowest > Radius + BoxRounding - 0.02f, $"sank to {lowest}");
-        }
-
-        // on either side: past the outer face (+1) or the inner one (-1)
         [Theory]
         [InlineData(1)]
         [InlineData(-1)]

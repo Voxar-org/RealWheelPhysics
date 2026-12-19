@@ -134,7 +134,7 @@ namespace RealWheelPhysicsTests
                     {
                         if (shape == Tyre.PluginTyre)
                         {
-                            LyingWheelTests.Switch(wheel, ref e, WheelCom, Vector3.TransformNormal(Vector3.UnitY, chassis.GetRigidBodyMatrix()), TyreAxleMin, TyreAxleMax);
+                            LyingWheelTests.Switch(wheel, ref e, WheelCom, TyreAxleMin, TyreAxleMax, SphereRadius);
                             bool onBody = (e.GetShapeKey(e.Base.GetRigidBody(0) == wheel ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
                             if (e.ContactProperties.IsDisabled || onBody)
                                 return; // no ground reading from the body (Patches)

@@ -39,10 +39,7 @@ namespace RealWheelPhysicsTests
             wheel.ContactPointCallback += (ref HkContactPointEvent e) =>
             {
                 bool onBody = (e.GetShapeKey(e.Base.BodyA == wheel ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
-                Vector3 point = e.ContactPoint.Position;
-                float along = Vector3.Dot(point, Axle);
-                float carry = WheelShape.Carry(e.ContactPoint.Normal, point, centre, SuspensionWay, Axle);
-                bool off = onBody ? WheelShape.Carries(carry) : WheelShape.BesideTyre(along, AxleMin, AxleMax, carry);
+                bool off = WheelShape.SwitchedOff(onBody, e.ContactPoint.Position, Axle, AxleMin, AxleMax, Radius);
                 if (off)
                 {
                     var properties = e.ContactProperties;
