@@ -28,6 +28,8 @@ namespace RealWheelPhysics
         internal sealed class State
         {
             internal readonly Traction.Grip Grip = new Traction.Grip();
+            // how far the tyre slid at its last ground contact, 0 gripping to 1 sliding (SlideFriction), for its dust
+            internal volatile float Slide;
             internal volatile bool Listed;
             // whether the wheel's Friction is on the plugin's 0-1 scale (1) or the game's 0-35 (0)
             internal int FrictionScaled;

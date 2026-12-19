@@ -31,6 +31,10 @@ namespace RealWheelPhysics.Client
         // the tyre whose dust keeps the size Settings.Dust gives: the small grid's 3x3 wheel (WheelSuspension3x3.mwm)
         private const float ReferenceTyreRadius = 0.758f;
 
+        // a sliding or spinning tyre's dust (WheelMode.State.Slide, 1 at full slide): this much bigger, and this much more of
+        // it (the game leaves its birth multiplier at 1)
+        private const float SlideSize = 0.2f, SlideAmount = 0.4f;
+
         [HarmonyPostfix]
         [HarmonyPatch(nameof(MyRenderComponentWheel.TrySpawnParticle))]
         private static void Spawned(MyRenderComponentWheel __instance) => Place(__instance, true);
@@ -53,7 +57,11 @@ namespace RealWheelPhysics.Client
                 return;
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
             if (rescale)
-                effect.UserScale = GameScale * Settings.Dust * (tyre == null ? 1f : tyre.Radius / ReferenceTyreRadius);
+            {
+                float slide = WheelMode.StateOf(wheel).Slide;
+                effect.UserScale = GameScale * Settings.Dust * (tyre == null ? 1f : tyre.Radius / ReferenceTyreRadius) * (1f + SlideSize * slide);
+                effect.UserBirthMultiplier = 1f + SlideAmount * slide;
+            }
             if (tyre == null)
                 return;
             MatrixD world = wheel.WorldMatrix;

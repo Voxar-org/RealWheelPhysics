@@ -25,6 +25,7 @@
     <Compile Include="../../Shared/Traction.cs" Link="Shared/Traction.cs" />
     <Compile Include="../../Shared/WheelShape.cs" Link="Shared/WheelShape.cs" />
     <Compile Include="../../Shared/RefreshList.cs" Link="Shared/RefreshList.cs" />
+    <Compile Include="../../Shared/SlideFriction.cs" Link="Shared/SlideFriction.cs" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="RealWheelPhysicsTests.GameBin64Attribute"><_Parameter1>$(GameBin64)</_Parameter1></AssemblyAttribute>

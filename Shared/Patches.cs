@@ -115,9 +115,21 @@ namespace RealWheelPhysics
                 friction = rubber * Settings.BlockFriction;
             else
                 return;
+            // less while the tyre slides there (SlideFriction)
+            var wheelBody = grid.Physics.RigidBody;
+            var otherBody = value.Base.GetRigidBody(value.Base.GetRigidBody(0) == wheelBody ? 1 : 0);
+            if (wheelBody != null)
+            {
+                var contact = value.ContactPoint;
+                Vector3 at = contact.Position;
+                float slide = SlideFriction.Slide(wheelBody.GetVelocityAtPoint(at), otherBody?.GetVelocityAtPoint(at) ?? Vector3.Zero,
+                    wheelBody.LinearVelocity, contact.Normal);
+                WheelMode.StateOf(wheel).Slide = slide;
+                friction *= SlideFriction.ShareAt(slide);
+            }
             // this callback's point, after the game's own handling (the 0.07 on armor among it). With the callback limit
             // lifted (WheelCallbackPatch) every point calls back, a new one at once and a lasting one every
-            // Traction.CallbackDelay frames, so a changed setting reaches lasting contacts within that.
+            // Traction.CallbackDelay frames, so a changed setting and the slide reach lasting contacts within that.
             var point = value.ContactProperties;
             point.Friction = friction;
         }
