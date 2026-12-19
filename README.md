@@ -40,6 +40,11 @@ server reads the same file from its own user data; write it there by hand or cop
 in the block's Custom Data (`[RealWheelPhysics]` `AntiSpin=false`), so it is saved with the world and blueprints and
 reaches the server in multiplayer.
 
+## Bugs and ideas
+
+Report them as an issue at https://github.com/Voxar-org/RealWheelPhysics/issues: what you drove, on what ground, and
+what the wheels did.
+
 ## What it changes, in detail
 
 - The suspension's Friction curve keeps its shape but ends at 1.0 instead of 35. Braking still doubles it.
