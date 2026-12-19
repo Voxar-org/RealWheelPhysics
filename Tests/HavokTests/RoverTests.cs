@@ -33,10 +33,11 @@ namespace RealWheelPhysicsTests
 
         private sealed class Result { public float MaxChassisUp, MaxChassisRise, MaxWheelRise, Speed; }
 
-        // the game's sphere; the plugin's: the game's moved to the tyre's centre (WheelShape); a doughnut fitted to the tyre
-        public enum Tyre { GameSphere, PluginSphere, Doughnut }
+        // the game's sphere; the plugin's: the game's moved to the tyre's centre (WheelShape); the plugin's sphere with the
+        // tyre's body, contacts shared between them as the plugin does (Patches.SwitchedOff); a doughnut fitted to the tyre
+        public enum Tyre { GameSphere, PluginSphere, PluginTyre, Doughnut }
 
-        private Result Run(Tyre shape, float friction, bool drive, int seconds, int groundKind, float tow = 0f, int segments = 32, float restitution = 0.5f)
+        private Result Run(Tyre shape, float friction, bool drive, int seconds, int groundKind, float tow = 0f, int segments = 32, float restitution = 0.5f, bool towSideways = false)
         {
             HkCylinderShape.SetNumberOfVirtualSideSegments(segments);
             var world = Havok.CreateWorld();
@@ -83,10 +84,14 @@ namespace RealWheelPhysicsTests
                     Vector3 pivotB = new Vector3(side * PivotX, PivotY, z);
                     Vector3 wheelOrigin = origin + pivotB - Vector3.Transform(WheelPivot, rotation) - new Vector3(0f, 0.3f, 0f);
                     float tyreCentre = (TyreAxleMin + TyreAxleMax) * 0.5f, halfWidth = (TyreAxleMax - TyreAxleMin) * 0.5f;
-                    HkShape tyre = shape == Tyre.PluginSphere ? WheelShape.TyreSphere(SphereRadius, WheelShape.SphereCentre(TyreAxleMin, TyreAxleMax))
+                    HkShape tyre = shape == Tyre.PluginSphere || shape == Tyre.PluginTyre ? WheelShape.TyreSphere(SphereRadius, WheelShape.SphereCentre(TyreAxleMin, TyreAxleMax))
                         : shape == Tyre.Doughnut ? (HkShape)new HkCylinderShape(new Vector3(0f, tyreCentre - 0.001f, 0f), new Vector3(0f, tyreCentre + 0.001f, 0f), TyreRadius - halfWidth, halfWidth)
                         : new HkSphereShape(SphereRadius);
-                    var placed = new HkConvexTranslateShape((HkConvexShape)tyre, WheelCom, HkReferencePolicy.TakeOwnership);
+                    HkShape placed = new HkConvexTranslateShape((HkConvexShape)tyre, WheelCom, HkReferencePolicy.TakeOwnership);
+                    if (shape == Tyre.PluginTyre) // the sphere and the body in the plugin's order: a contact's shape key names it
+                        placed = new HkListShape(new HkShape[] { placed,
+                            new HkConvexTranslateShape((HkConvexShape)WheelShape.TyreBody(SphereRadius, TyreAxleMin, TyreAxleMax).Value, WheelCom, HkReferencePolicy.TakeOwnership) },
+                            2, HkReferencePolicy.TakeOwnership);
                     var info = new HkRigidBodyCinfo
                     {
                         Shape = placed,
@@ -127,6 +132,15 @@ namespace RealWheelPhysicsTests
                     wheel.ContactPointCallbackEnabled = true;
                     wheel.ContactPointCallback += (ref HkContactPointEvent e) =>
                     {
+                        if (shape == Tyre.PluginTyre)
+                        {
+                            LyingWheelTests.Switch(wheel, ref e, WheelCom, Vector3.TransformNormal(Vector3.UnitY, chassis.GetRigidBodyMatrix()), TyreAxleMin, TyreAxleMax);
+                            bool onBody = (e.GetShapeKey(e.Base.GetRigidBody(0) == wheel ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
+                            if (e.ContactProperties.IsDisabled || onBody)
+                                return; // no ground reading from the body (Patches)
+                        }
+                        else if (e.ContactProperties.IsDisabled)
+                            return;
                         var pair = e.Base;
                         for (int i = 0; i < pair.NrContactPoints; i++)
                         {
@@ -178,7 +192,7 @@ namespace RealWheelPhysicsTests
                         Traction.Drive(grips[k], Frame, wheels[k], axleWorld * (s * Drive), 0.75f);
                     }
                 if (tow > 0f)
-                    chassis.ApplyLinearImpulse(Vector3.UnitZ * ((ChassisMass + 4 * WheelMass) * tow * Havok.Step)); // pulled along at tow m/s2
+                    chassis.ApplyLinearImpulse((towSideways ? Vector3.UnitX : Vector3.UnitZ) * ((ChassisMass + 4 * WheelMass) * tow * Havok.Step)); // pulled at tow m/s2
                 world.StepSimulation(Havok.Step, false);
                 r.MaxChassisUp = Math.Max(r.MaxChassisUp, chassis.LinearVelocity.Y);
                 r.MaxChassisRise = Math.Max(r.MaxChassisRise, chassis.CenterOfMassWorld.Y - baseChassis);
@@ -236,8 +250,10 @@ namespace RealWheelPhysicsTests
         [Theory]
         [InlineData(Tyre.GameSphere, 2)]
         [InlineData(Tyre.PluginSphere, 2)]
+        [InlineData(Tyre.PluginTyre, 2)]
         [InlineData(Tyre.GameSphere, 0)]
         [InlineData(Tyre.PluginSphere, 0)]
+        [InlineData(Tyre.PluginTyre, 0)]
         public void SpheresRollFlat(Tyre shape, int ground)
         {
             var r = Run(shape, 0.97f, drive: false, seconds: 8, groundKind: ground, tow: 4f);
@@ -255,6 +271,18 @@ namespace RealWheelPhysicsTests
             Assert.True(r.MaxChassisRise < 0.02f && r.MaxWheelRise < 0.03f, $"chassis {r.MaxChassisRise}, wheel {r.MaxWheelRise}");
             if (friction < 0.5f)
                 Assert.InRange(r.Speed, 0.8f * friction * Havok.Gravity * 5f, 1.1f * friction * Havok.Gravity * 5f);
+        }
+    
+        // Slid sideways over unwelded triangles on ice, the rover rolls onto its wheels' sides: with the tyre's body the
+        // ground moves from sphere to rim where both reach equally far, so it rides no higher than on the sphere alone
+        [Theory]
+        [InlineData(Tyre.PluginSphere)]
+        [InlineData(Tyre.PluginTyre)]
+        public void SlidSidewaysOnIce(Tyre shape)
+        {
+            var r = Run(shape, 0.146f, drive: false, seconds: 8, groundKind: 0, tow: 4f, towSideways: true);
+            output.WriteLine($"{shape}: chassis rise {r.MaxChassisRise:F3} up {r.MaxChassisUp:F2} wheel rise {r.MaxWheelRise:F3}");
+            Assert.True(r.MaxChassisUp < 0.5f, $"chassis up {r.MaxChassisUp}");
         }
     }
 }

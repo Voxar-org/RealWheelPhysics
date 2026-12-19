@@ -134,18 +134,16 @@ namespace RealWheelPhysics
             WheelMode.MatchFrictionScale(wheel, state); // before the game's handling reads it
             if (!Settings.Enabled)
                 return true; // the game's own handling of every callback its limit lets through
-            if (value.ContactProperties.IsDisabled)
-                return false; // switched off at an earlier callback (SwitchedOff), it stays so
             var other = value.Base.GetOtherEntity(grid, out bool wheelIsA) as MyEntity;
             // the sphere carries the wheel; the tyre's body takes everything else (WheelShape)
             bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
                 && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
-            if (SwitchedOff(wheel, grid, other, ref value, onBody))
-            {
-                var point = value.ContactProperties;
-                point.IsDisabled = true; // as MyCharacter switches off a ladder's contacts
+            // decided again at every callback: a contact that stopped carrying the wheel can carry it again (a rover righted
+            // from its side onto ground its sphere touched past the tyre's face)
+            var properties = value.ContactProperties;
+            properties.IsDisabled = SwitchedOff(wheel, grid, ref value, onBody); // as MyCharacter switches off a ladder's contacts
+            if (properties.IsDisabled)
                 return false;
-            }
             bool runGame = CountGameCallback(value.ContactProperties);
             if (onBody)
                 return runGame; // the tyre's body against something beside or on it: no ground reading
@@ -167,12 +165,11 @@ namespace RealWheelPhysics
             return runGame;
         }
 
-        // whether this contact is not the shape's to take (WheelShape): on the tyre's body, one that carries the wheel (the
-        // sphere's) and terrain but on the tyre's outer side; on the sphere past the tyre's faces, one that does not carry
-        // the wheel (something beside or on the wheel where the tyre is not, the body's). The sphere takes all terrain.
-        private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, MyEntity other, ref HkContactPointEvent value, bool onBody)
+        // whether this contact is not the shape's to take (WheelShape), voxels as anything else: on the tyre's body, one that
+        // carries the wheel (the sphere's); on the sphere past the tyre's faces, one that does not carry the wheel (something
+        // beside or on the wheel where the tyre is not, the body's).
+        private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value, bool onBody)
         {
-            bool terrain = other is MyVoxelBase;
             var tyre = TyreModel.Of(wheel.BlockDefinition.Model);
             if (tyre == null)
                 return false;
@@ -184,16 +181,13 @@ namespace RealWheelPhysics
             var contact = value.ContactPoint;
             Vector3D point = physics.ClusterToWorld(contact.Position);
             float along = (float)Vector3D.Dot(point - model.Translation, model.Up);
-            if (!onBody && (terrain || along >= tyre.AxleMin && along <= tyre.AxleMax))
-                return false; // the sphere takes all terrain, and everything under the tyre
+            if (!onBody && !WheelShape.PastFaces(along, tyre.AxleMin, tyre.AxleMax))
+                return false; // the sphere takes everything under the tyre
             Vector3D centre = model.Translation + model.Up * WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax);
             // the suspension moves the wheel along its block's Forward, toward the vehicle: the wheel hangs at the
             // suspension's dummy + Forward x Height, Height negative (MyMotorSuspension.FillConstraintData)
             float carry = WheelShape.Carry(contact.Normal, (Vector3)(point - centre), Vector3.Zero,
                 (Vector3)suspension.WorldMatrix.Forward, (Vector3)model.Up);
-            if (onBody && terrain)
-                return tyre.Outward == 0 || !WheelShape.FromOuterSide(contact.Normal, (Vector3)(point - centre), Vector3.Zero,
-                    (Vector3)model.Up * tyre.Outward);
             return onBody ? WheelShape.Carries(carry) : WheelShape.BesideTyre(along, tyre.AxleMin, tyre.AxleMax, carry);
         }
 

@@ -9,20 +9,18 @@ namespace RealWheelPhysics
     // wheels turn 13 % faster than the ground under them, and its track is 0.34 m narrower than its tyres.
     //
     // Here the game's sphere keeps its radius and moves along the axle to the tyre's centre, so the vehicle's track is
-    // its tyres'. The sphere reaches past the tyre's faces; contacts there that do not carry the wheel are switched off
-    // (BesideTyre). A sphere because Havok rolls spheres smoothly and every cylinder roughly: a doughnut (a cylinder of no length with a convex radius as wide as the
-    // tyre) or a rounded cylinder bobs a rover on its suspension up to 0.09 m and drags it, on flat ground too, towed
-    // without drive, at any number of the cylinder's virtual side segments (RoverTests).
+    // its tyres'. A sphere because Havok rolls spheres smoothly and every cylinder roughly: a doughnut (a cylinder of no
+    // length with a convex radius as wide as the tyre) or a rounded cylinder bobs a rover on its suspension up to 0.09 m
+    // and drags it, on flat ground too, towed without drive, at any number of the cylinder's virtual side segments
+    // (RoverTests).
     //
     // A sphere cannot fill a tyre: near its faces the tyre's rim lies outside it, and past its faces the sphere sticks
     // out where the tyre is not. So a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width,
-    // smaller than the sphere so flat ground stays out of its reach. The two share the contacts (Patches): the sphere
-    // takes everything under the tyre and, past its faces, what carries the wheel (a grid it rests on there); the body
-    // takes everything else (grids, floating objects, characters beside or on the tyre). Terrain meets all of the sphere,
-    // as the game's (switched off past the tyre's faces, it left a leaning wheel without ground: a rover sliding sideways
-    // rolled its wheels onto their sides and caught), and the body only on the tyre's outer face (a bank beside it). A
-    // flat side meets the sphere at its pole, past the tyre's face, so without
-    // the body a grid pressed against the wheel's side would pass through.
+    // smaller than the sphere so flat ground stays out of its reach. The two share the contacts (Patches), voxels as
+    // grids, floating objects and characters: the sphere takes everything under the tyre and, past its faces, what
+    // carries the wheel (ground under it, a grid it rests on there); the body takes the rest (a rock, a wall or a block
+    // beside the tyre, a character on it, the ground under a wheel lying on its side). A flat side meets the sphere at its
+    // pole, past the tyre's face, so without the body a grid pressed against the wheel's side would pass through.
     internal static class WheelShape
     {
         // the wheel's shapes in its grid shape, in this order: a contact's shape key names the shape in its low 4 bits
@@ -59,13 +57,17 @@ namespace RealWheelPhysics
         // within 60 degrees of that way, as ground does under the tyre, also ground rising outward under its outer edge
         private const float CarryShare = 0.5f;
 
+        // whether a contact lies past either of the tyre's faces, where the tyre is not. along: the contact point along the
+        // axle (the model's Y); axleMin, axleMax: the tyre's faces the same way
+        internal static bool PastFaces(float along, float axleMin, float axleMax) => along < axleMin || along > axleMax;
+
         // whether a contact on the sphere is to be switched off: past either of the tyre's faces, where the tyre is not,
-        // and not carrying the wheel (a rock, a wall or a block beside it, a character standing on it).
+        // and not carrying the wheel (a block beside it, a character standing on it).
         // along: the contact point along the axle (the model's Y); axleMin, axleMax: the tyre's faces the same way;
         // carry: the contact's push on the wheel (its normal toward the sphere's centre) along the way its suspension
         // gives, across the axle (Carry)
         internal static bool BesideTyre(float along, float axleMin, float axleMax, float carry) =>
-            (along < axleMin || along > axleMax) && !Carries(carry);
+            PastFaces(along, axleMin, axleMax) && !Carries(carry);
 
         // whether a character standing on the sphere touches it past either of the tyre's faces: its support normal points
         // from the sphere's centre to where it touches (supportNormal and axle the same way round as the wheel's model Y)
@@ -77,19 +79,6 @@ namespace RealWheelPhysics
 
         // whether a contact's push carries the wheel (Carry)
         internal static bool Carries(float carry) => carry >= CarryShare;
-
-        // a contact pushing the wheel inward more along the axle than across it (its normal within 45 degrees of the axle)
-        // comes from the tyre's outer side
-        private const float SideShare = 0.7071068f;
-
-        // whether a contact pushes the wheel in from its outer side: normal (either sign) turned toward the sphere's
-        // centre, along -outward (outward: the axle's direction away from the vehicle)
-        internal static bool FromOuterSide(Vector3 normal, Vector3 point, Vector3 sphereCentre, Vector3 outward)
-        {
-            if (Vector3.Dot(normal, sphereCentre - point) < 0f)
-                normal = -normal;
-            return Vector3.Dot(normal, -outward) > SideShare;
-        }
 
         // the share of a contact's push that carries the wheel: normal (either sign, as Havok gives it) turned toward the
         // sphere's centre, along suspensionWay (the way the suspension gives) with the axle taken out

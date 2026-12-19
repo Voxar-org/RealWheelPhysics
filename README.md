@@ -65,16 +65,17 @@ what the wheels did.
   contact point.
 - Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
   the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; there,
-  where the tyre is not, every contact that does not push the wheel the way its suspension gives is switched off: rocks,
-  walls and blocks beside it. A grid rising toward the side still holds it up, and so does terrain, as on the game's
-  sphere. A character's contacts there are switched off too; the game would still hold it up with a second support check that
+  where the tyre is not, every contact that does not push the wheel the way its suspension gives (within 60°) is
+  switched off: rocks, walls and blocks beside it, and the ground under a wheel tilted more than 60° against it (a rover
+  on its side). Ground or a grid rising toward the side still holds it up. Each contact is decided again at every
+  callback, so a rover righted from its side gets its spheres back. A character's contacts there are switched off too; the game would still hold it up with a second support check that
   sees the whole sphere, so a character whose last support was only the sphere past a tyre's face skips that check, and falls.
 - The tyre's body: a sphere cannot fill a tyre (near its faces the rim lies outside it), and a flat side pressed
   against the wheel meets the sphere at its pole, past the tyre's face, where its contacts are switched off. Each wheel
   also gets a cylinder across the tyre's width, 0.17 m smaller than the sphere so flat ground stays out of Havok's reach. It takes
-  everything that does not carry the wheel (grids, floating objects, characters beside or on the tyre); its contacts
-  that carry the wheel are switched off. Terrain meets all of the sphere, as the game's, and of the body only its outer
-  face (a bank beside the wheel). A contact's shape key names the shape it touched. A sphere and
+  everything that does not carry the wheel (rocks, walls, grids, floating objects, characters beside or on the tyre, the
+  ground under a wheel lying on its side); its contacts that carry the wheel are switched off, so its segmented tread
+  never carries the wheel. Voxels are treated like everything else. A contact's shape key names the shape it touched. A sphere and
   not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a
   rover on cylinders bobs.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an
