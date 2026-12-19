@@ -103,5 +103,21 @@ namespace RealWheelPhysicsTests
             Assert.Equal(2, list.Count);
             Assert.Equal(0, list.Waiting);
         }
+
+        [Fact]
+        public void MarkingOneWaitingTakesItAgain()
+        {
+            var list = new RefreshList<string>();
+            list.Add("a", isDone: true);
+            list.Add("b", isDone: true);
+            list.Add("c", isDone: false);
+            Assert.True(list.MarkWaiting("a"));
+            Assert.False(list.MarkWaiting("a"));
+            Assert.False(list.MarkWaiting("x"));
+            Assert.Equal(new[] { "a", "c" }, TakeAll(list).OrderBy(x => x));
+            Assert.True(list.Remove("b"));
+            Assert.Equal(2, list.Count);
+            Assert.Equal(0, list.Waiting);
+        }
     }
 }

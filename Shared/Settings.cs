@@ -36,7 +36,13 @@ namespace RealWheelPhysics
         private static volatile Dictionary<string, float> materials = new Dictionary<string, float>();
         internal static volatile float BlockFriction = 1f;
 
-        private static string Path => System.IO.Path.Combine(MyFileSystem.UserDataPath, "Storage", "RealWheelPhysics.cfg");
+        // the settings file: the plugin's own in Pulsar's data folder when Pulsar loads it (UseFile), else in the game's
+        // user data (a server, or a plugin loaded otherwise)
+        private static string pulsarFile;
+        private static string StorageFile => System.IO.Path.Combine(MyFileSystem.UserDataPath, "Storage", "RealWheelPhysics.cfg");
+        private static string Path => pulsarFile ?? StorageFile;
+
+        internal static void UseFile(string file) => pulsarFile = file;
 
         // ice grips at least this much unless the player sets otherwise: the game gives most of its ice 0.15, slippery
         // past what is fun to drive on (VoxelMaterials: Ice_01-03, AlienIce, AlienIce_03, IceEuropa2 0.15, TritonIce 0.35;
@@ -75,10 +81,12 @@ namespace RealWheelPhysics
         {
             try
             {
-                if (!File.Exists(Path))
+                // a file from before Pulsar's folder was used is read once, then saved there
+                string file = File.Exists(Path) ? Path : File.Exists(StorageFile) ? StorageFile : null;
+                if (file == null)
                     return;
                 var loaded = new Dictionary<string, float>();
-                foreach (string line in File.ReadAllLines(Path))
+                foreach (string line in File.ReadAllLines(file))
                 {
                     int eq = line.LastIndexOf('=');
                     if (eq <= 0)

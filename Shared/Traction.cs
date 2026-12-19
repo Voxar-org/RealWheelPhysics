@@ -23,9 +23,13 @@ namespace RealWheelPhysics
         // frames between contact callbacks for a lasting wheel contact
         internal const ushort CallbackDelay = 4;
 
-        // oldest reading that still counts: a wheel rolling on with the same contact points goes quiet for longer than
-        // the callback delay; half a second
+        // oldest reading that still counts for the ground's normal and the tyre's radius: half a second
         internal const ulong MaxAge = 30;
+
+        // oldest reading that still counts as the tyre touching that ground, for what it holds (Held): two callback
+        // intervals. A lasting contact calls back every CallbackDelay frames, a new one at once; a wheel without a fresh
+        // reading gets the capped drive (Drive), which a wheel in the air, off a crest, must get instead of a push.
+        internal const ulong TouchAge = 2 * CallbackDelay + 1;
 
         // the frames a smallest radius reading counts for
         internal const ulong RadiusAge = 30;
@@ -93,6 +97,7 @@ namespace RealWheelPhysics
             }
             lock (grip)
             {
+                DropStale(grip, frame); // also for a wheel never driven, which never asks Held
                 bool known = grip.Pairs.TryGetValue(other, out var reading);
                 if (!complete)
                 {
@@ -143,6 +148,17 @@ namespace RealWheelPhysics
             }
         }
 
+        // drops the readings of ground the tyre left MaxAge frames ago: they hold the ground's entity (caller locks grip)
+        private static void DropStale(Grip grip, ulong frame)
+        {
+            foreach (var pair in grip.Pairs)
+                if (pair.Value.Frame + MaxAge < frame)
+                    grip.Stale.Add(pair.Key);
+            foreach (var key in grip.Stale)
+                grip.Pairs.Remove(key);
+            grip.Stale.Clear();
+        }
+
         // the ground normal under the tyre, or null without a recent contact
         internal static Vector3? Normal(Grip grip, ulong frame)
         {
@@ -165,17 +181,12 @@ namespace RealWheelPhysics
             {
                 foreach (var pair in grip.Pairs)
                 {
-                    if (pair.Value.Frame + MaxAge < frame)
-                    {
-                        grip.Stale.Add(pair.Key); // left that ground: drop it
-                        continue;
-                    }
+                    if (pair.Value.Frame + TouchAge < frame)
+                        continue; // not touching that ground now
                     held += pair.Value.Sum;
                     any = true;
                 }
-                foreach (var key in grip.Stale)
-                    grip.Pairs.Remove(key);
-                grip.Stale.Clear();
+                DropStale(grip, frame);
             }
             return any ? held : float.NaN;
         }

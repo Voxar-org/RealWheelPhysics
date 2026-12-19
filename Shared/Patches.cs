@@ -28,10 +28,15 @@ namespace RealWheelPhysics
         // MyMotorSuspension.PropagateFriction: 35 * (tanh(6f - 3) / 2 + 0.5), doubled while braking
         internal const float GameWheelFrictionScale = 35f;
 
+        // the game has just set the wheel's friction on its own 0-35 scale
         private static void Postfix(MyMotorSuspension __instance)
         {
-            if (!Settings.Enabled || !(__instance.TopBlock is MyWheel wheel))
+            if (!(__instance.TopBlock is MyWheel wheel))
                 return; // the game retries later (m_updateFrictionNeeded), and this postfix runs again then
+            bool scale = Settings.Enabled && WheelMode.WheelOf(wheel.CubeGrid) == wheel;
+            WheelMode.StateOf(wheel).FrictionScaled = scale ? 1 : 0;
+            if (!scale)
+                return;
             wheel.Friction /= GameWheelFrictionScale;
             var body = wheel.CubeGrid.Physics?.RigidBody;
             if (body != null)
@@ -60,16 +65,33 @@ namespace RealWheelPhysics
         private const uint GameCallbackMask = 0x3u << (int)GameCallbackShift; // 0x200, 0x400
 
 
+        // An exception must not reach Havok's native callback: it is logged once and the game handles the contact.
+        private static int failed;
+
+        private static void Failed(Exception ex)
+        {
+            if (Interlocked.Exchange(ref failed, 1) == 0)
+                VRage.Utils.MyLog.Default.WriteLineAndConsole(Startup.Name + ": contact handling failed: " + ex);
+        }
+
         private static bool Prefix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
-            if (!Measure)
-                return Apply(__instance, ref value);
-            long start = Stopwatch.GetTimestamp();
-            started = start;
-            bool runGame = Apply(__instance, ref value);
-            Interlocked.Add(ref Ticks, Stopwatch.GetTimestamp() - start);
-            Interlocked.Increment(ref Calls);
-            return runGame;
+            try
+            {
+                if (!Measure)
+                    return Apply(__instance, ref value);
+                long start = Stopwatch.GetTimestamp();
+                started = start;
+                bool runGame = Apply(__instance, ref value);
+                Interlocked.Add(ref Ticks, Stopwatch.GetTimestamp() - start);
+                Interlocked.Increment(ref Calls);
+                return runGame;
+            }
+            catch (Exception ex)
+            {
+                Failed(ex);
+                return true;
+            }
         }
 
         // Rubber x surface on every point of a wheel's pair with voxels or blocks: the surface is the voxel material's
@@ -78,7 +100,14 @@ namespace RealWheelPhysics
         // to 2.45, on rubber's 0-1 here 0.07, like ice; this replaces it.
         private static void Postfix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
-            SetFriction(__instance, ref value);
+            try
+            {
+                SetFriction(__instance, ref value);
+            }
+            catch (Exception ex)
+            {
+                Failed(ex);
+            }
             if (Measure && started != 0)
             {
                 Interlocked.Add(ref TotalTicks, Stopwatch.GetTimestamp() - started);
@@ -92,18 +121,19 @@ namespace RealWheelPhysics
                 return;
             var grid = WheelMode.GridOf(__instance);
             var wheel = WheelMode.WheelOf(grid);
-            if (wheel == null)
+            if (wheel == null || grid.Physics == null)
                 return;
             var other = value.GetOtherEntity(grid) as MyEntity;
+            float rubber = WheelMode.Rubber(wheel);
             float friction;
             if (other is MyVoxelBase)
             {
                 // rubber x ground; the ground material read at this callback's point: the points lie in one tyre patch
                 var material = new MyGridContactInfo(ref value, grid, other).VoxelSurfaceMaterial;
-                friction = wheel.Friction * (material == null ? 1f : Settings.MaterialFriction(material));
+                friction = rubber * (material == null ? 1f : Settings.MaterialFriction(material));
             }
             else if (other is MyCubeGrid)
-                friction = wheel.Friction * Settings.BlockFriction;
+                friction = rubber * Settings.BlockFriction;
             else
                 return;
             // this callback's point, after the game's own handling (the 0.07 on armor among it). With the callback limit
@@ -118,10 +148,11 @@ namespace RealWheelPhysics
         {
             var grid = WheelMode.GridOf(physics);
             var wheel = WheelMode.WheelOf(grid);
-            if (wheel == null)
+            if (wheel == null || grid.Physics == null)
                 return true;
             var state = WheelMode.StateOf(wheel);
             WheelMode.Seen(wheel, state);
+            WheelMode.MatchFrictionScale(wheel, state); // before the game's handling reads it
             if (!Settings.Enabled)
                 return true; // the game's own handling of every callback its limit lets through
             if (value.ContactProperties.IsDisabled)
@@ -233,8 +264,9 @@ namespace RealWheelPhysics
 
         private static void Prefix(MySlimBlock block, ref HkShape[] shapes)
         {
-            if (!Settings.Enabled || !(block.FatBlock is MyWheel) || shapes == null || shapes.Length != 1)
-                return;
+            if (!Settings.Enabled || !(block.FatBlock is MyWheel wheel) || WheelMode.WheelOf(block.CubeGrid) != wheel
+                || shapes == null || shapes.Length != 1)
+                return; // a wheel off a suspension, or with more blocks on its grid, keeps the game's collision
             float radius = SphereRadius(shapes[0]);
             if (float.IsNaN(radius))
                 return;

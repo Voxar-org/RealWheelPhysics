@@ -60,6 +60,16 @@ namespace RealWheelPhysics
             return true;
         }
 
+        // false when the item is not listed or waiting already
+        internal bool MarkWaiting(T item)
+        {
+            if (!index.TryGetValue(item, out int i) || i >= done)
+                return false;
+            Swap(i, done - 1);
+            done--;
+            return true;
+        }
+
         // up to max waiting items, marked done
         internal void TakeWaiting(int max, List<T> output)
         {

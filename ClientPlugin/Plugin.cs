@@ -22,11 +22,24 @@ namespace RealWheelPhysics.Client
         private const string Command = "/realwheelphysics";
         private bool chatHooked;
 
-        public void Init(object gameInstance) => Startup.Init(typeof(Plugin).Assembly);
+        // set by Pulsar before Init (PluginInstance.DependencyInject): the plugin's own file in Pulsar's data folder
+        // ReSharper disable once UnassignedField.Global
+        public static System.Func<string, string, string> GetConfigPath;
 
-        // Pulsar's settings button
+        public void Init(object gameInstance)
+        {
+            if (GetConfigPath != null)
+                Settings.UseFile(GetConfigPath(Startup.Name, "cfg"));
+            Startup.Init(typeof(Plugin).Assembly);
+        }
+
+        // Pulsar's settings button; nothing to set when the plugin did not start
         // ReSharper disable once UnusedMember.Global
-        public void OpenConfigDialog() => MyGuiSandbox.AddScreen(new SettingsScreen());
+        public void OpenConfigDialog()
+        {
+            if (Startup.Running)
+                MyGuiSandbox.AddScreen(new SettingsScreen());
+        }
 
         public void Update()
         {

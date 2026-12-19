@@ -24,7 +24,7 @@ namespace RealWheelPhysics.Client
         {
             EnabledBackgroundFade = true;
             CloseButtonEnabled = true;
-            AddCaption("Wheel Friction");
+            AddCaption("Real Wheel Physics");
 
             float top = -Height / 2f + 0.06f;
             Controls.Add(CheckRow("Game wheel physics", top + 0.04f + RowHeight / 2f, () => !Settings.Enabled, on => WheelMode.Set(!on)));
@@ -154,7 +154,7 @@ namespace RealWheelPhysics.Client
             string error = Settings.TrySave();
             if (error != null)
                 MyGuiSandbox.AddScreen(MyGuiSandbox.CreateMessageBox(MyMessageBoxStyleEnum.Error, MyMessageBoxButtonsType.OK,
-                    new StringBuilder(error), new StringBuilder("Could not save Wheel Friction settings")));
+                    new StringBuilder(error), new StringBuilder("Could not save Real Wheel Physics settings")));
         }
     }
 }

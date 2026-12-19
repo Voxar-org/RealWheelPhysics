@@ -25,8 +25,8 @@ Settings: Storage/RealWheelPhysics.cfg in the server's user data, in the format 
         <Directory>Shared</Directory>
     </SourceDirectories>
 
-    <!-- Tested on .NET Framework only (Legacy) -->
-    <Runtimes>CLR</Runtimes>
+    <!-- Tested on .NET Framework only (Legacy): Pulsar's PluginData.IsSupportedRuntime looks for "NETFramework" -->
+    <Runtimes>NETFramework</Runtimes>
 
     <!-- The current plugin version's commit hash -->
     <Commit>30fae5477a638d12e11a67caa4131d64c6c3976a</Commit>

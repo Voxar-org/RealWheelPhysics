@@ -60,7 +60,7 @@ namespace RealWheelPhysics
 
         private static void Drive(HkRigidBody wheelBody, Vector3 impulse, MyMotorSuspension suspension)
         {
-            if (suspension.TopBlock is MyWheel wheel)
+            if (suspension.TopBlock is MyWheel wheel && WheelMode.WheelOf(wheel.CubeGrid) == wheel)
             {
                 var state = WheelMode.StateOf(wheel);
                 WheelMode.Seen(wheel, state);
@@ -94,5 +94,19 @@ namespace RealWheelPhysics
     internal static class WheelRemovedPatch
     {
         private static void Postfix(MyWheel __instance) => WheelMode.Removed(__instance);
+    }
+
+    // Most wheels are attached to their suspension after their grid's physics is built (pasting, loading), so their
+    // shape is built as the game's; attaching or detaching brings shape and friction to the wheel's new place (WheelMode).
+    [HarmonyPatch(typeof(MyWheel), nameof(MyWheel.Attach))]
+    internal static class WheelAttachPatch
+    {
+        private static void Postfix(MyWheel __instance) => WheelMode.Changed(__instance);
+    }
+
+    [HarmonyPatch(typeof(MyWheel), nameof(MyWheel.Detach))]
+    internal static class WheelDetachPatch
+    {
+        private static void Postfix(MyWheel __instance) => WheelMode.Changed(__instance);
     }
 }

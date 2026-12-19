@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using HarmonyLib;
 using Sandbox.Engine.Platform;
 using Sandbox.Game.Entities;
@@ -28,6 +29,8 @@ namespace RealWheelPhysics
         {
             internal readonly Traction.Grip Grip = new Traction.Grip();
             internal volatile bool Listed;
+            // whether the wheel's Friction is on the plugin's 0-1 scale (1) or the game's 0-35 (0)
+            internal int FrictionScaled;
         }
 
         private static readonly ConditionalWeakTable<MyWheel, State> States = new ConditionalWeakTable<MyWheel, State>();
@@ -50,6 +53,33 @@ namespace RealWheelPhysics
 
         internal static State StateOf(MyWheel wheel) => States.GetValue(wheel, _ => new State());
 
+        // the wheel's rubber, 0-1, whichever scale its Friction is on now
+        internal static float Rubber(MyWheel wheel) =>
+            Volatile.Read(ref StateOf(wheel).FrictionScaled) == 1 ? wheel.Friction : wheel.Friction / PropagateFrictionPatch.GameWheelFrictionScale;
+
+        // A switch reaches a wheel's friction only at its turn (Apply), a few wheels a frame; until then its first contact
+        // callback puts its Friction on the scale the mode wants, so the game's handling and the plugin's read the right
+        // value at once. Once a switch: callbacks come on several of Havok's threads.
+        internal static void MatchFrictionScale(MyWheel wheel, State state)
+        {
+            int want = Settings.Enabled ? 1 : 0;
+            if (Volatile.Read(ref state.FrictionScaled) == want || Interlocked.CompareExchange(ref state.FrictionScaled, want, 1 - want) != 1 - want)
+                return;
+            wheel.Friction = want == 1 ? wheel.Friction / PropagateFrictionPatch.GameWheelFrictionScale
+                : wheel.Friction * PropagateFrictionPatch.GameWheelFrictionScale;
+        }
+
+        // a wheel attached to or detached from a suspension: its shape and friction follow at its turn
+        internal static void Changed(MyWheel wheel)
+        {
+            var state = StateOf(wheel);
+            lock (Sync)
+            {
+                if (state.Listed)
+                    Wheels.MarkWaiting(wheel);
+            }
+        }
+
         internal static MyCubeGrid GridOf(MyGridPhysics physics) => GridField(physics);
 
         // the suspension-mounted wheel whose grid this is, or null
@@ -65,14 +95,17 @@ namespace RealWheelPhysics
             return null;
         }
 
-        // a wheel entering the world: built in the current mode
+        // a wheel entering the world. Its grid's shape is built before the wheel is attached to its suspension (pasting,
+        // loading), so one already on its suspension gets its shape at its turn; one not yet attached gets it when it is
+        // (Changed)
         internal static void Added(MyWheel wheel)
         {
             var state = StateOf(wheel);
+            bool onSuspension = WheelOf(wheel.CubeGrid) == wheel;
             lock (Sync)
             {
                 state.Listed = true;
-                Wheels.Add(wheel, isDone: true);
+                Wheels.Add(wheel, isDone: !onSuspension);
             }
         }
 
@@ -115,7 +148,7 @@ namespace RealWheelPhysics
                 return;
             MyAPIGateway.Utilities?.ShowNotification(enabled ? "Wheel physics: Real Wheel Physics" : "Wheel physics: game", 2000, "White");
             if (error != null)
-                MyAPIGateway.Utilities?.ShowNotification("Wheel Friction settings not saved: " + error, 5000, "Red");
+                MyAPIGateway.Utilities?.ShowNotification("Real Wheel Physics settings not saved: " + error, 5000, "Red");
         }
 
         // the wheels of the vehicle the local player controls, in this frame
@@ -129,9 +162,18 @@ namespace RealWheelPhysics
                 var wheel = WheelOf(node);
                 if (wheel == null)
                     continue;
+                var state = StateOf(wheel);
                 bool take;
                 lock (Sync)
-                    take = Wheels.MarkDone(wheel);
+                {
+                    if (state.Listed)
+                        take = Wheels.MarkDone(wheel);
+                    else
+                    {
+                        state.Listed = take = true; // not seen yet: listed now, in the mode it is brought to
+                        Wheels.Add(wheel, isDone: true);
+                    }
+                }
                 if (take)
                     Apply(wheel);
             }
@@ -161,6 +203,8 @@ namespace RealWheelPhysics
                 return; // its shape, friction and limit are set when it gets physics
             if (wheel.Stator is MyMotorSuspension suspension && suspension.TopBlock == wheel)
                 PropagateFriction(suspension); // the game's friction; PropagateFrictionPatch scales it in the plugin's mode
+            else if (Interlocked.CompareExchange(ref StateOf(wheel).FrictionScaled, 0, 1) == 1)
+                wheel.Friction *= PropagateFrictionPatch.GameWheelFrictionScale; // off its suspension: the game's scale
             SetCallbackLimit(wheel, physics, body);
             lock (Sync)
             {

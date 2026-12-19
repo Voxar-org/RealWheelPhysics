@@ -8,7 +8,8 @@ using VRage.Utils;
 namespace RealWheelPhysics
 {
     // Anti-spin per wheel: a switch in each suspension block's terminal. Its value lives in the block's Custom Data, in
-    // an INI section ([RealWheelPhysics] AntiSpin=false; on when missing), because the game saves Custom Data with the world
+    // an INI section ([RealWheelPhysics] AntiSpin=false; on when missing; Custom Data that was not INI stays after a "---"
+    // line), because the game saves Custom Data with the world
     // and blueprints and syncs it in multiplayer; a plugin cannot store per-block values otherwise without a mod
     // (MyModStorageComponent saves only storage IDs a mod's definition registers, and does not sync).
     internal static class AntiSpinSwitch
@@ -46,7 +47,11 @@ namespace RealWheelPhysics
             var ini = new MyIni();
             string data = block.CustomData ?? "";
             if (!ini.TryParse(data))
-                return; // Custom Data that is not INI is someone else's: left alone
+            {
+                if (on)
+                    return; // nothing stored, so it is on
+                ini = new MyIni { EndContent = data }; // the player's own text, kept after a "---" line (MyIni)
+            }
             if (on)
                 ini.Delete(Section, Key);
             else
@@ -55,7 +60,9 @@ namespace RealWheelPhysics
             ini.GetKeys(Section, keys);
             if (keys.Count == 0)
                 ini.DeleteSection(Section);
-            block.CustomData = ini.ToString();
+            var sections = new System.Collections.Generic.List<string>();
+            ini.GetSections(sections);
+            block.CustomData = sections.Count == 0 && ini.EndContent.Length > 0 ? ini.EndContent : ini.ToString();
         }
 
         // the terminal switch, once per game run: the game keeps added controls across sessions

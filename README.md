@@ -31,14 +31,15 @@ Type `/realwheelphysics` in chat, or use Pulsar's settings button:
   more, in proportion.
 - **Blocks** and every **voxel material**: the friction a tyre gets on it, with the game's value beside it (0 to 1.5).
   Ice grips at least 0.50 unless set otherwise: the game gives most of its ice 0.15, slippery past what is fun to drive
-  on. **Defaults** puts everything back to these defaults.
+  on. **Defaults** puts the frictions and the dust size back to these defaults; the switch and its key stay.
 
-Changes act at once and are saved to `Storage/RealWheelPhysics.cfg` in the game's user data when the window closes. A
-server reads the same file from its own user data; write it there by hand or copy it from a client.
+Changes act at once and are saved when the window closes, to `Data/RealWheelPhysics.cfg` in Pulsar's folder (or
+`Storage/RealWheelPhysics.cfg` in the game's user data when the plugin is not loaded through Pulsar, and on a server).
+A file in `Storage` from an earlier version is read once and then saved in Pulsar's folder.
 
 **Anti-spin** is an On/Off switch in each suspension's terminal. Off gives that wheel the game's own drive. It is kept
-in the block's Custom Data (`[RealWheelPhysics]` `AntiSpin=false`), so it is saved with the world and blueprints and
-reaches the server in multiplayer.
+in the block's Custom Data (`[RealWheelPhysics]` `AntiSpin=false`), so it is saved with the world and blueprints.
+Text already in the Custom Data stays, below a `---` line.
 
 ## Bugs and ideas
 
@@ -121,34 +122,9 @@ To try a change, add the repository as a development folder in Pulsar (start it 
 The version is in `Version.Build.props`, and again in the `AssemblyVersion` lines of both `Plugin.cs` files, which
 Pulsar and Magnetar use when they compile the plugin from source.
 
-## Havok tests
+## Tests
 
-`Tests/HavokTests` runs the game's own Havok (`Havok.dll` through `HavokWrapper`, with the game's world settings)
-outside the game:
-
-```powershell
-dotnet test Tests/HavokTests -c Release
-```
-
-- A flat body slides with the friction set on its contact points.
-- The normal impulse on a wheel's contact points is its load, on flat and on triangle ground; the game's callback limit
-  of 2 per contact leaves a rolling wheel silent.
-- On unwelded triangle ground a wheel held upright spins at a drive it holds on flat ground, and moves nothing.
-- Through the plugin a Wallaroo wheel accelerates at friction × g on flat and triangle ground without slipping (also on
-  ice, also multithreaded, also with contacts the game had silenced), and climbs 20° at g (µ cos 20° − sin 20°).
-- The plugin's sphere pushes the same and slides sideways over unwelded triangle edges at 15 and 30 m/s without being
-  lifted.
-- A wall beside the tyre, within the sphere's reach past either of the tyre's faces, does not touch the wheel; a box
-  standing on the sphere past the outer face falls through; ground rising outward at 40°, which touches the sphere past
-  that face, still carries it.
-- In the game's grid shape a contact's shape key names which of a block's shapes it touched.
-- A box sliding into the wheel's side along the axle stops at the tyre's face: the tyre's body stops it.
-- A whole Wallaroo (its measured masses, inertias, suspension, restitution and wheel response modifier) bobs on
-  cylinders and rolls flat on spheres. Driven on the plugin's spheres over triangles it stays down on ice; on rock it
-  drifts off its line at speed with nobody steering and a wheel lifts a few centimetres. That test fails, cause not
-  found. (With the spheres a quarter tyre width further out it passed.)
-- A braked tyre keeps its grip on 20°.
-- The list that brings wheels to a switched mode a few at a time.
+`Tests/HavokTests` runs the game's own Havok outside the game; see its README.
 
 ## License
 

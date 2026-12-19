@@ -30,8 +30,8 @@ Multiplayer: the server needs the Real Wheel Physics server plugin as well, and 
         <Directory>Shared</Directory>
     </SourceDirectories>
 
-    <!-- Tested on .NET Framework only (Legacy) -->
-    <Runtimes>CLR</Runtimes>
+    <!-- Tested on .NET Framework only (Legacy): Pulsar's PluginData.IsSupportedRuntime looks for "NETFramework" -->
+    <Runtimes>NETFramework</Runtimes>
 
     <!-- The current plugin version's commit hash -->
     <Commit>30fae5477a638d12e11a67caa4131d64c6c3976a</Commit>
