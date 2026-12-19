@@ -43,7 +43,7 @@ namespace RealWheelPhysicsTests
             var ground = new HkRigidBody(new HkRigidBodyCinfo
             {
                 // 0: unwelded triangles as voxels; 1: the same welded; 2: flat box
-                Shape = groundKind == 2 ? (HkShape)new HkBoxShape(new Vector3(100f, 0.5f, 400f)) : GroundMesh(40, 520, groundKind == 1 ? HkWeldingType.Clockwise : HkWeldingType.None),
+                Shape = groundKind == 2 ? (HkShape)new HkBoxShape(new Vector3(100f, 0.5f, 400f)) : Havok.GroundMesh(40, 520, groundKind == 1 ? HkWeldingType.Clockwise : HkWeldingType.None),
                 MotionType = HkMotionType.Fixed,
                 Position = groundKind == 2 ? new Vector3(0f, -0.5f, 300f) : Vector3.Zero,
                 Friction = friction,
@@ -210,29 +210,6 @@ namespace RealWheelPhysicsTests
             var m = Matrix.Identity;
             m.M11 = d.X; m.M22 = d.Y; m.M33 = d.Z; m.M44 = 1f;
             return m;
-        }
-
-        // flat ground built like voxel ground: 1 m triangles, no welding, the game's convex radius; along +Z from -20
-        private static unsafe HkShape GroundMesh(int width, int length, HkWeldingType welding = HkWeldingType.None)
-        {
-            var vertices = new Vector3[(width + 1) * (length + 1)];
-            for (int z = 0; z <= length; z++)
-                for (int x = 0; x <= width; x++)
-                    vertices[z * (width + 1) + x] = new Vector3(x - width / 2, 0f, z - 20);
-            var indices = new int[width * length * 6];
-            int k = 0;
-            for (int z = 0; z < length; z++)
-                for (int x = 0; x < width; x++)
-                {
-                    int a = z * (width + 1) + x, b = a + 1, c = a + width + 1, d = c + 1;
-                    indices[k++] = a; indices[k++] = c; indices[k++] = b;
-                    indices[k++] = b; indices[k++] = c; indices[k++] = d;
-                }
-            var materials = new byte[width * length * 2];
-            fixed (Vector3* v = vertices)
-            fixed (int* i = indices)
-            fixed (byte* m = materials)
-                return new HkBvCompressedMeshShape(v, vertices.Length, i, indices.Length, m, materials.Length, welding, 0.05f);
         }
 
         // Why not a doughnut: Havok rolls cylinders roughly. Towed over flat ground without drive, a rover on doughnut tyres

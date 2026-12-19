@@ -66,15 +66,15 @@ what the wheels did.
 - Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
   the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; there,
   where the tyre is not, every contact that does not push the wheel the way its suspension gives is switched off: rocks,
-  walls and blocks beside it, a character standing on it. A grid rising toward the side still holds it up; terrain there passes (see below). (A character
-  already standing still on it stays: its own support check falls back to a shape query that sees the sphere; it falls
-  through once it moves.)
+  walls and blocks beside it. A grid rising toward the side still holds it up, and so does terrain, as on the game's
+  sphere. A character stands by its own support check, a shape query that sees the whole sphere; a character whose only
+  support is the sphere past a tyre's face is made unsupported, and falls.
 - The tyre's body: a sphere cannot fill a tyre (near its faces the rim lies outside it), and a flat side pressed
   against the wheel meets the sphere at its pole, past the tyre's face, where its contacts are switched off. Each wheel
   also gets a cylinder across the tyre's width, 0.17 m smaller than the sphere so flat ground stays out of Havok's reach. It takes
   everything that does not carry the wheel (grids, floating objects, characters beside or on the tyre); its contacts
-  that carry the wheel are switched off. Terrain meets the wheel under the tyre's width and on its outer face (a bank
-  beside the wheel); it passes the sphere's sides and the rest of the body. A contact's shape key names the shape it touched. A sphere and
+  that carry the wheel are switched off. Terrain meets all of the sphere, as the game's, and of the body only its outer
+  face (a bank beside the wheel). A contact's shape key names the shape it touched. A sphere and
   not a cylinder: Havok rolls a cylinder on ever new contact points, and the game's wheel restitution bounces each one, so a
   rover on cylinders bobs.
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an

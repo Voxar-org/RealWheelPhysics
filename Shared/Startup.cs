@@ -23,6 +23,7 @@ namespace RealWheelPhysics
                 Settings.Load();
                 // looked up here rather than in a physics callback, where a missing game method would end the game
                 RuntimeHelpers.RunClassConstructor(typeof(WheelMode).TypeHandle);
+                RuntimeHelpers.RunClassConstructor(typeof(CharacterSupportPatch).TypeHandle);
                 var patcher = new Harmony(Name);
                 patcher.PatchAll(plugin);
                 harmony = patcher;

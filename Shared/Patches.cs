@@ -198,9 +198,8 @@ namespace RealWheelPhysics
         }
 
         // whether this contact is not the shape's to take (WheelShape): on the tyre's body, one that carries the wheel (the
-        // sphere's) and terrain but on the tyre's outer side; on the sphere past the tyre's faces, terrain and one that does
-        // not carry the wheel (something beside or on the wheel where the tyre is not, the body's). Terrain meets the wheel
-        // under the tyre and on its outer face.
+        // sphere's) and terrain but on the tyre's outer side; on the sphere past the tyre's faces, one that does not carry
+        // the wheel (something beside or on the wheel where the tyre is not, the body's). The sphere takes all terrain.
         private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, MyEntity other, ref HkContactPointEvent value, bool onBody)
         {
             bool terrain = other is MyVoxelBase;
@@ -215,10 +214,8 @@ namespace RealWheelPhysics
             var contact = value.ContactPoint;
             Vector3D point = physics.ClusterToWorld(contact.Position);
             float along = (float)Vector3D.Dot(point - model.Translation, model.Up);
-            if (!onBody && along >= tyre.AxleMin && along <= tyre.AxleMax)
-                return false; // the sphere under the tyre takes everything
-            if (!onBody && terrain)
-                return true; // terrain passes the sphere's sides
+            if (!onBody && (terrain || along >= tyre.AxleMin && along <= tyre.AxleMax))
+                return false; // the sphere takes all terrain, and everything under the tyre
             Vector3D centre = model.Translation + model.Up * WheelShape.SphereCentre(tyre.AxleMin, tyre.AxleMax);
             // the suspension moves the wheel along its block's Forward, toward the vehicle: the wheel hangs at the
             // suspension's dummy + Forward x Height, Height negative (MyMotorSuspension.FillConstraintData)
@@ -250,6 +247,14 @@ namespace RealWheelPhysics
     internal static class TyreSpherePatch
     {
         private static readonly Dictionary<string, HkShape[]> Shapes = new Dictionary<string, HkShape[]>();
+        private static readonly Dictionary<string, float> Radii = new Dictionary<string, float>();
+
+        // the radius of the sphere the model's wheels have from this plugin; false while none has been built
+        internal static bool SphereOf(string model, out float radius)
+        {
+            lock (Shapes)
+                return Radii.TryGetValue(model, out radius);
+        }
 
         // whether the model's wheels have the plugin's shapes with the tyre's body (a modded wheel's own collision can
         // have several shapes, none of them that body)
@@ -275,7 +280,11 @@ namespace RealWheelPhysics
             lock (Shapes)
             {
                 if (!Shapes.TryGetValue(model, out tyre))
+                {
                     Shapes[model] = tyre = Fit(TyreModel.Of(model), radius);
+                    if (tyre != null)
+                        Radii[model] = radius;
+                }
             }
             if (tyre != null)
                 shapes = tyre;

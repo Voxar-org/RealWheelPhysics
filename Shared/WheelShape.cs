@@ -18,8 +18,10 @@ namespace RealWheelPhysics
     // out where the tyre is not. So a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width,
     // smaller than the sphere so flat ground stays out of its reach. The two share the contacts (Patches): the sphere
     // takes everything under the tyre and, past its faces, what carries the wheel (a grid it rests on there); the body
-    // takes everything else (grids, floating objects, characters beside or on the tyre). Terrain meets the wheel under
-    // the tyre and on its outer face (a bank beside it): it passes the sphere's sides and the rest of the body. A flat side meets the sphere at its pole, past the tyre's face, so without
+    // takes everything else (grids, floating objects, characters beside or on the tyre). Terrain meets all of the sphere,
+    // as the game's (switched off past the tyre's faces, it left a leaning wheel without ground: a rover sliding sideways
+    // rolled its wheels onto their sides and caught), and the body only on the tyre's outer face (a bank beside it). A
+    // flat side meets the sphere at its pole, past the tyre's face, so without
     // the body a grid pressed against the wheel's side would pass through.
     internal static class WheelShape
     {
@@ -64,6 +66,14 @@ namespace RealWheelPhysics
         // gives, across the axle (Carry)
         internal static bool BesideTyre(float along, float axleMin, float axleMax, float carry) =>
             (along < axleMin || along > axleMax) && !Carries(carry);
+
+        // whether a character standing on the sphere touches it past either of the tyre's faces: its support normal points
+        // from the sphere's centre to where it touches (supportNormal and axle the same way round as the wheel's model Y)
+        internal static bool SupportBesideTyre(Vector3 supportNormal, Vector3 axle, float axleMin, float axleMax, float radius)
+        {
+            float along = SphereCentre(axleMin, axleMax) + Vector3.Dot(supportNormal, axle) * radius;
+            return along < axleMin || along > axleMax;
+        }
 
         // whether a contact's push carries the wheel (Carry)
         internal static bool Carries(float carry) => carry >= CarryShare;

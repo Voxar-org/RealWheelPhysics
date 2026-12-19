@@ -37,7 +37,7 @@ namespace RealWheelPhysicsTests
             world.Gravity = -Havok.Gravity * ((float)Math.Cos(slope) * Up + (float)Math.Sin(slope) * Rolling);
             var ground = new HkRigidBody(new HkRigidBodyCinfo
             {
-                Shape = mesh ? GroundMesh() : new HkBoxShape(new Vector3(500f, 0.5f, 500f)),
+                Shape = mesh ? Havok.GroundMesh(200, 200) : new HkBoxShape(new Vector3(500f, 0.5f, 500f)),
                 MotionType = HkMotionType.Fixed,
                 Position = mesh ? Vector3.Zero : new Vector3(0f, -0.5f, 0f),
                 Friction = friction, // the bodies carry it too: a tyre whose contacts never call back gets Havok's mix
@@ -141,31 +141,6 @@ namespace RealWheelPhysicsTests
             output.WriteLine($"grip normal {grip.Normal} radius {grip.Radius:F4} v/w {Vector3.Dot(wheel.LinearVelocity, Rolling) / Vector3.Dot(wheel.AngularVelocity, Axle):F4} body centre height {Vector3.Dot(wheel.CenterOfMassWorld, Up):F4}");
             output.WriteLine($"{mode} {drive} {(mesh ? "mesh" : "box")} slope {slopeDeg}{(braked ? " braked" : "")}{(friction != 1f ? " friction " + friction : "")}{(callbackLimit ? " silent" : "")}{(pluginSphere ? " tyre sphere" : "")}{(slide != 0f ? " slide " + slide : "")}: acceleration {run.Acceleration:F2} m/s2, mean slip {run.MeanSlip:F3} m/s, contact impulse / (load x step) {run.LoadRatio:F3}, callbacks {callbacks}, max upward speed {run.MaxUp:F2} m/s");
             return run;
-        }
-
-        // flat ground built like voxel ground (MyVoxelPhysicsBody.CreateShape): triangles of 1 m, no welding, the
-        // game's physics convex radius (MyPerGameSettings.PhysicsConvexRadius); its top at 0 like the box's
-        private static unsafe HkShape GroundMesh()
-        {
-            const int cells = 200;
-            var vertices = new Vector3[(cells + 1) * (cells + 1)];
-            for (int z = 0; z <= cells; z++)
-                for (int x = 0; x <= cells; x++)
-                    vertices[z * (cells + 1) + x] = new Vector3(x - cells / 2, 0f, z - 20);
-            var indices = new int[cells * cells * 6];
-            int k = 0;
-            for (int z = 0; z < cells; z++)
-                for (int x = 0; x < cells; x++)
-                {
-                    int a = z * (cells + 1) + x, b = a + 1, c = a + cells + 1, d = c + 1;
-                    indices[k++] = a; indices[k++] = c; indices[k++] = b;
-                    indices[k++] = b; indices[k++] = c; indices[k++] = d;
-                }
-            var materials = new byte[cells * cells * 2];
-            fixed (Vector3* v = vertices)
-            fixed (int* i = indices)
-            fixed (byte* m = materials)
-                return new HkBvCompressedMeshShape(v, vertices.Length, i, indices.Length, m, materials.Length, HkWeldingType.None, 0.05f);
         }
 
         // what friction 1 allows on flat ground

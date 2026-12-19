@@ -66,6 +66,30 @@ namespace RealWheelPhysicsTests
         private static HkJobThreadPool threadPool;
         private static HkJobQueue jobQueue;
 
+        // flat ground built like voxel ground (MyVoxelPhysicsBody.CreateShape): triangles of 1 m, no welding unless asked,
+        // the game's physics convex radius (MyPerGameSettings.PhysicsConvexRadius); its top at 0, x centred, along +Z from -20
+        public static unsafe HkShape GroundMesh(int width, int length, HkWeldingType welding = HkWeldingType.None)
+        {
+            var vertices = new Vector3[(width + 1) * (length + 1)];
+            for (int z = 0; z <= length; z++)
+                for (int x = 0; x <= width; x++)
+                    vertices[z * (width + 1) + x] = new Vector3(x - width / 2, 0f, z - 20);
+            var indices = new int[width * length * 6];
+            int k = 0;
+            for (int z = 0; z < length; z++)
+                for (int x = 0; x < width; x++)
+                {
+                    int a = z * (width + 1) + x, b = a + 1, c = a + width + 1, d = c + 1;
+                    indices[k++] = a; indices[k++] = c; indices[k++] = b;
+                    indices[k++] = b; indices[k++] = c; indices[k++] = d;
+                }
+            var materials = new byte[width * length * 2];
+            fixed (Vector3* v = vertices)
+            fixed (int* i = indices)
+            fixed (byte* m = materials)
+                return new HkBvCompressedMeshShape(v, vertices.Length, i, indices.Length, m, materials.Length, welding, 0.05f);
+        }
+
         public static HkWorld CreateWorld(int microsteps = 2, bool multithreaded = false)
         {
             var info = HkWorld.CInfo.Create();
