@@ -19,7 +19,11 @@ namespace RealWheelPhysics
         // lie within 0.15-1.0
         internal const float MinFriction = 0f, MaxFriction = 1.5f;
 
-        private const string BlocksKey = "#blocks", EnabledKey = "#enabled", SwitchKeyKey = "#switchkey", DustKey = "#dust";
+        private const string BlocksKey = "#blocks", EnabledKey = "#enabled", SwitchKeyKey = "#switchkey", DustKey = "#dust",
+            ShiftKey = "#shiftantispin";
+
+        // whether holding Shift turns anti-spin off on every wheel of the grid the player controls (AntiSpinSwitch.Held)
+        internal static volatile bool ShiftTurnsAntiSpinOff = true;
 
         // the size of the dust wheels throw up, times the game's. A look, not physics: no game value to derive it from
         internal const float DefaultDust = 0.3f;
@@ -117,6 +121,11 @@ namespace RealWheelPhysics
                             SwitchKey = switchKey;
                         continue;
                     }
+                    if (key == ShiftKey)
+                    {
+                        ShiftTurnsAntiSpinOff = text != "0";
+                        continue;
+                    }
                     if (key == DustKey)
                     {
                         if (float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float dust))
@@ -162,6 +171,7 @@ namespace RealWheelPhysics
             {
                 EnabledKey + "=" + (Enabled ? "1" : "0"),
                 SwitchKeyKey + "=" + SwitchKey,
+                ShiftKey + "=" + (ShiftTurnsAntiSpinOff ? "1" : "0"),
                 DustKey + "=" + Dust.ToString(CultureInfo.InvariantCulture),
                 BlocksKey + "=" + BlockFriction.ToString(CultureInfo.InvariantCulture),
             };

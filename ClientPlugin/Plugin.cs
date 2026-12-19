@@ -49,6 +49,10 @@ namespace RealWheelPhysics.Client
             {
                 if (SwitchKeyPressed())
                     WheelMode.Set(!Settings.Enabled);
+                var input = MyInput.Static;
+                AntiSpinSwitch.Held = Settings.ShiftTurnsAntiSpinOff && input != null && input.IsAnyShiftKeyPressed()
+                    && MyScreenManager.GetScreenWithFocus() is MyGuiScreenGamePlay
+                    ? (MySession.Static.ControlledEntity as Sandbox.Game.Entities.MyShipController)?.CubeGrid : null;
                 Startup.Update();
             }
 

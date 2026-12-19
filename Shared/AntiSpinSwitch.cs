@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Sandbox.Game.Entities;
 using Sandbox.Game.Entities.Cube;
 using Sandbox.ModAPI;
 using Sandbox.ModAPI.Interfaces.Terminal;
@@ -21,6 +22,18 @@ namespace RealWheelPhysics
         private static readonly ConditionalWeakTable<MyMotorSuspension, Cached> Cache = new ConditionalWeakTable<MyMotorSuspension, Cached>();
 
         private static bool controlsAdded;
+
+        // the grid the player controls while holding Shift (Settings.ShiftTurnsAntiSpinOff), set each frame on the game
+        // thread by the client; null otherwise, and always on a server
+        internal static MyCubeGrid Held = null;
+
+        // whether anti-spin is held off for this suspension: on the controlled grid or one joined to it by rotors, hinges
+        // or pistons, while Shift is held
+        internal static bool HeldOff(MyMotorSuspension suspension)
+        {
+            var held = Held;
+            return held != null && MyCubeGridGroups.Static.Mechanical.HasSameGroup(suspension.CubeGrid, held);
+        }
 
         internal static bool IsOn(MyMotorSuspension suspension)
         {

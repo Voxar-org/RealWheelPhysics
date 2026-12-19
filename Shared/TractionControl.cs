@@ -48,7 +48,7 @@ namespace RealWheelPhysics
             {
                 var state = WheelMode.StateOf(wheel);
                 WheelMode.Seen(wheel, state);
-                if (Settings.Enabled && AntiSpinSwitch.IsOn(suspension))
+                if (Settings.Enabled && AntiSpinSwitch.IsOn(suspension) && !AntiSpinSwitch.HeldOff(suspension))
                 {
                     Traction.Drive(state.Grip, MySandboxGame.Static.SimulationFrameCounter, wheelBody, impulse,
                         wheel.BlockDefinition.Size.X * wheel.CubeGrid.GridSizeHalf);
