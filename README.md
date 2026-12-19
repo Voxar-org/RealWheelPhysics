@@ -67,8 +67,9 @@ what the wheels did.
   contact point.
 - Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
   the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; from
-  5 cm past them, where the tyre is not, every contact is switched off: ground, rocks, walls, blocks and characters
-  alike, decided again at every callback as the wheel turns. A character's contacts there are switched off too; the
+  a fifth of the way from the face to the sphere's pole (7 cm for the Wallaroo), where the tyre is not, every contact
+  is switched off: ground, rocks, walls, blocks and characters alike, decided again at every callback as the wheel
+  turns. A character's contacts there are switched off too; the
   game would still hold it up with a second support check that sees the whole sphere, so a character whose last
   support was only the sphere past a tyre's face skips that check, and falls.
 - The tyre's body: a sphere cannot fill a tyre, and a flat side pressed against the wheel meets the sphere at its pole,

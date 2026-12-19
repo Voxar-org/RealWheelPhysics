@@ -19,9 +19,10 @@ namespace RealWheelPhysics
     // A sphere cannot fill a tyre: near its faces the tyre's rim lies outside it, and past its faces the sphere sticks
     // out where the tyre is not. So a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width,
     // smaller than the sphere so flat ground stays out of its reach. The two share the contacts (Patches), voxels as
-    // grids, floating objects and characters (SwitchedOff): the sphere takes everything up to the cut 5 cm past the
-    // tyre's faces, the body everything it meets: what comes in from the side, and the ground under a wheel tilted past
-    // the cut (on its rim) or lying on its side (on its face). Upright its tread stays out of the ground's reach. A flat
+    // grids, floating objects and characters (SwitchedOff): the sphere takes everything up to the cut past the tyre's
+    // faces (a fifth of the way to its pole), the body everything it meets: what comes in from the side, and the ground
+    // under a wheel tilted past the cut (on its rim) or lying on its side (on its face). Upright its tread stays out of
+    // the ground's reach. A flat
     // side meets the sphere at its pole, past the tyre's face, so without the body a grid pressed against the wheel's
     // side would pass through.
     internal static class WheelShape
@@ -93,14 +94,19 @@ namespace RealWheelPhysics
         internal static HkShape TyreSphere(float radius, float centre) =>
             new HkConvexTranslateShape(new HkSphereShape(radius), new Vector3(0f, centre, 0f), HkReferencePolicy.TakeOwnership);
 
-        // how far past the tyre's face the cut lies: there the body's face (at the tyre's) has met what comes in from the
-        // side, before the sphere lets it go
-        private const float CutMargin = BodyRounding;
+        // how far past the tyre's face the cut lies, as a share of how far the sphere reaches past it, so it scales with the
+        // tyre: the Wallaroo's sphere reaches 0.34 past, the cut lies 0.068 past. A block's edge touching the sphere just
+        // past 0.05 handed the wheel to the cylinder's rim in a turn, and it wobbled.
+        private const float CutShare = 0.2f;
 
         // whether a contact lies past the cut beyond either of the tyre's faces, where the tyre is not. along: the contact
-        // point along the axle (the model's Y); axleMin, axleMax: the tyre's faces the same way
-        internal static bool PastFaces(float along, float axleMin, float axleMax) =>
-            along < axleMin - CutMargin || along > axleMax + CutMargin;
+        // point along the axle (the model's Y); axleMin, axleMax: the tyre's faces the same way; sphereRadius: the sphere's,
+        // centred between them
+        internal static bool PastFaces(float along, float axleMin, float axleMax, float sphereRadius)
+        {
+            float margin = CutShare * Math.Max(0f, sphereRadius - (axleMax - axleMin) / 2f);
+            return along < axleMin - margin || along > axleMax + margin;
+        }
 
         // whether a contact is to be switched off: on the sphere past the cut, where the tyre is not; on the body where the
         // sphere would meet the same surface inside the cut, so the sphere takes it. The body catches what the sphere lets
@@ -112,21 +118,21 @@ namespace RealWheelPhysics
             float sphereRadius)
         {
             if (!onBody)
-                return PastFaces(Vector3.Dot(offset, axle), axleMin, axleMax);
+                return PastFaces(Vector3.Dot(offset, axle), axleMin, axleMax, sphereRadius);
             float centre = SphereCentre(axleMin, axleMax);
             if (Vector3.Dot(normal, axle * centre - offset) < 0f)
                 normal = -normal; // toward the wheel: the sphere meets the surface at its centre less its radius that way
             float length = normal.Length();
             if (length <= 0f)
                 return false;
-            return !PastFaces(centre - sphereRadius * Vector3.Dot(normal, axle) / length, axleMin, axleMax);
+            return !PastFaces(centre - sphereRadius * Vector3.Dot(normal, axle) / length, axleMin, axleMax, sphereRadius);
         }
 
         // whether a character standing on the sphere touches it past either of the tyre's faces: its support normal points
         // from the sphere's centre to where it touches (supportNormal and axle the same way round as the wheel's model Y)
         internal static bool SupportBesideTyre(Vector3 supportNormal, Vector3 axle, float axleMin, float axleMax, float radius)
         {
-            return PastFaces(SphereCentre(axleMin, axleMax) + Vector3.Dot(supportNormal, axle) * radius, axleMin, axleMax);
+            return PastFaces(SphereCentre(axleMin, axleMax) + Vector3.Dot(supportNormal, axle) * radius, axleMin, axleMax, radius);
         }
 
         // where the sphere sits along the axle: the middle of the tyre

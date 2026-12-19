@@ -7,11 +7,12 @@ using Xunit.Abstractions;
 
 namespace RealWheelPhysicsTests
 {
-    // Voxels meet the wheel as grids and characters do (WheelShape.SwitchedOff): the sphere lets go of everything 5 cm
-    // past the tyre's faces, the tyre's body keeps all it meets. A wheel tilted far over against the ground (a rover on
+    // Voxels meet the wheel as grids and characters do (WheelShape.SwitchedOff): the sphere lets go of everything past the
+    // cut beyond the tyre's faces, the tyre's body keeps all it meets. A wheel tilted far over against the ground (a rover on
     // its side) had its sphere reach past the tyre's face, lower than the tyre: on the sphere alone the tyre hovered (the
     // Wallaroo at 69 degrees on the ice in game: its tyre's centre 0.72 above the ground, its rim 0.09 short of it). Tilted
-    // past the cut (its contact past 5 cm beyond the face: 34 degrees for the Wallaroo) the body's rim and face take it.
+    // past the cut (its contact past a fifth of the sphere's reach beyond the face: 36 degrees for the Wallaroo) the body's
+    // rim and face take it.
     public class LyingWheelTests
     {
         private readonly ITestOutputHelper output;
@@ -78,7 +79,7 @@ namespace RealWheelPhysicsTests
             float a = MathHelper.ToRadians(lean), rounding = 0.05f, half = (AxleMax - AxleMin) / 2f - 0.05f, body = Radius - 0.17f;
             float rim = (body - rounding) * (float)Math.Cos(a) + (half - rounding) * (float)Math.Sin(a) + rounding;
             float sphereContact = (AxleMin + AxleMax) / 2f + Radius * (float)Math.Sin(a); // along the axle
-            return (sphereContact > AxleMax + 0.05f ? rim : Radius) + BoxRounding;
+            return (sphereContact > AxleMax + 0.2f * (Radius - (AxleMax - AxleMin) / 2f) ? rim : Radius) + BoxRounding;
         }
 
         [Theory]
