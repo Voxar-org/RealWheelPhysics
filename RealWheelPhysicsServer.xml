@@ -27,6 +27,6 @@ Settings: Storage/RealWheelPhysics.cfg in the server's user data, in the format 
 
 
     <!-- The current plugin version's commit hash -->
-    <Commit>fff3e9416a751420615bc0182d8f1012eea0b855</Commit>
+    <Commit>0842042c85ef6219e93fa285bcbc20b96ec59218</Commit>
 
 </PluginData>
