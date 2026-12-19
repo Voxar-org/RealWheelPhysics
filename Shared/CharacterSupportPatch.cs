@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection.Emit;
+using System.Reflection;
 using HarmonyLib;
 using Havok;
 using Sandbox.Game.Entities.Cube;
@@ -8,68 +8,54 @@ using VRageMath;
 
 namespace RealWheelPhysics
 {
-    // A character stands by its own support check, a shape query that sees the wheel's sphere whole: contacts switched off
-    // past the tyre's faces (Patches) do not reach it, so a character walking off the tyre onto the sphere past its face
-    // stood in the air. HkCharacterRigidBody.StepSimulation reads the native support and hands it back to the native
-    // velocity update (HkCharacterRigidBody_UpdateVelocity); between the two, a character whose only support is plugin
-    // wheels it touches past their tyres' faces is made unsupported, and falls.
-    [HarmonyPatch(typeof(HkCharacterRigidBody), nameof(HkCharacterRigidBody.StepSimulation))]
+    // A character on a wheel's sphere past the tyre's face has its contacts there switched off (Patches), and the native
+    // contact-based support check skips switched-off points. But when that check finds no support and the character was
+    // supported the step before, the native step (HkCharacterRigidBody_StepSimulation, _UpdateSupport) asks again with a
+    // shape query, which sees the whole sphere: the character stayed up in the air. Before either runs, a character whose
+    // last support was only plugin wheels touched past their tyres' faces is set as unsupported before, so no query runs
+    // and it falls.
+    [HarmonyPatch]
     internal static class CharacterSupportPatch
     {
-        // plain delegates: the game may have an older Harmony loaded than the one this is built against
-        private static readonly Func<IntPtr, Vector3> SupportNormalOf = (Func<IntPtr, Vector3>)Delegate.CreateDelegate(
-            typeof(Func<IntPtr, Vector3>), AccessTools.Method(typeof(HkCharacterRigidBody), "HkCharacterRigidBody_GetSupportNormal"));
-        private static readonly Func<HkCharacterRigidBody, IntPtr> NativeOf = (Func<HkCharacterRigidBody, IntPtr>)Delegate.CreateDelegate(
-            typeof(Func<HkCharacterRigidBody, IntPtr>), AccessTools.PropertyGetter(typeof(HkCharacterRigidBody), "NativeObject"));
-        private static readonly Action<HkCharacterRigidBody> RefreshSupportBodies = (Action<HkCharacterRigidBody>)Delegate.CreateDelegate(
-            typeof(Action<HkCharacterRigidBody>), AccessTools.Method(typeof(HkCharacterRigidBody), "UpdateSupportEntities"));
-
-        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        private static IEnumerable<MethodBase> TargetMethods()
         {
-            var supported = AccessTools.Field(typeof(HkCharacterRigidBody), nameof(HkCharacterRigidBody.Supported));
-            bool done = false;
-            foreach (var instruction in instructions)
-            {
-                yield return instruction;
-                if (!done && instruction.opcode == OpCodes.Stfld && Equals(instruction.operand, supported))
-                {
-                    done = true;
-                    yield return new CodeInstruction(OpCodes.Ldarg_0);
-                    yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(CharacterSupportPatch), nameof(Filter)));
-                }
-            }
-            if (!done)
-                throw new InvalidOperationException("HkCharacterRigidBody.StepSimulation does not set Supported");
+            yield return AccessTools.Method(typeof(HkCharacterRigidBody), nameof(HkCharacterRigidBody.StepSimulation));
+            yield return AccessTools.Method(typeof(HkCharacterRigidBody), nameof(HkCharacterRigidBody.UpdateSupport));
         }
 
-        private static void Filter(HkCharacterRigidBody character)
+        private static void Prefix(HkCharacterRigidBody __instance)
         {
             try
             {
-                if (!character.Supported || !Settings.Enabled)
-                    return;
-                RefreshSupportBodies(character);
-                var supports = character.GetSupportInfo();
-                if (supports.Count == 0)
-                    return;
-                Vector3 normal = SupportNormalOf(NativeOf(character));
-                foreach (var body in supports)
-                {
-                    var wheel = body.UserObject is MyGridPhysics physics ? WheelMode.WheelOf(WheelMode.GridOf(physics)) : null;
-                    if (wheel == null)
-                        return; // something other than a wheel holds it
-                    string model = wheel.BlockDefinition.Model;
-                    var tyre = TyreModel.Of(model);
-                    if (tyre == null || !TyreSpherePatch.SphereOf(model, out float radius)
-                        || !WheelShape.SupportBesideTyre(normal, (Vector3)wheel.WorldMatrix.Up, tyre.AxleMin, tyre.AxleMax, radius))
-                        return; // on the tyre, or on a wheel with the game's collision
-                }
-                character.Supported = false;
+                if (__instance.Supported && Settings.Enabled && OnlyBesideTyres(__instance))
+                    __instance.SetPreviousSupportedState(false);
             }
             catch (Exception)
             {
                 // the game's support stands
             }
+        }
+
+        // the last step's support (HkCharacterRigidBody keeps it): every body is a plugin wheel, touched past its tyre's
+        // faces. The support normal on a sphere points from its centre to where the character touches it.
+        private static bool OnlyBesideTyres(HkCharacterRigidBody character)
+        {
+            var supports = character.GetSupportInfo();
+            if (supports.Count == 0)
+                return false;
+            Vector3 normal = character.SupportNormal;
+            foreach (var body in supports)
+            {
+                var wheel = body.UserObject is MyGridPhysics physics ? WheelMode.WheelOf(WheelMode.GridOf(physics)) : null;
+                if (wheel == null)
+                    return false; // something other than a wheel holds it
+                string model = wheel.BlockDefinition.Model;
+                var tyre = TyreModel.Of(model);
+                if (tyre == null || !TyreSpherePatch.SphereOf(model, out float radius)
+                    || !WheelShape.SupportBesideTyre(normal, (Vector3)wheel.WorldMatrix.Up, tyre.AxleMin, tyre.AxleMax, radius))
+                    return false; // on the tyre, or on a wheel with the game's collision
+            }
+            return true;
         }
     }
 }

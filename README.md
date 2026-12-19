@@ -67,8 +67,8 @@ what the wheels did.
   the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; there,
   where the tyre is not, every contact that does not push the wheel the way its suspension gives is switched off: rocks,
   walls and blocks beside it. A grid rising toward the side still holds it up, and so does terrain, as on the game's
-  sphere. A character stands by its own support check, a shape query that sees the whole sphere; a character whose only
-  support is the sphere past a tyre's face is made unsupported, and falls.
+  sphere. A character's contacts there are switched off too; the game would still hold it up with a second support check that
+  sees the whole sphere, so a character whose last support was only the sphere past a tyre's face skips that check, and falls.
 - The tyre's body: a sphere cannot fill a tyre (near its faces the rim lies outside it), and a flat side pressed
   against the wheel meets the sphere at its pole, past the tyre's face, where its contacts are switched off. Each wheel
   also gets a cylinder across the tyre's width, 0.17 m smaller than the sphere so flat ground stays out of Havok's reach. It takes
