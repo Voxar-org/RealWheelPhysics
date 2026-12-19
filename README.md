@@ -28,8 +28,8 @@ Type `/realwheelphysics` in chat, or use Pulsar's settings button:
 - **Switch key**: the key that does the same in the game, pressed on its own (not in a menu or the chat). By default
   the key right of L (' on a US keyboard, Ä on a Swedish one), which neither the game nor Rich HUD uses. Click the
   button, then press a key; Escape keeps the old one.
-- **Shift: no anti-spin** (on by default): while Shift is held, anti-spin is off on every wheel of the grid you
-  control, the wheels its cockpit drives.
+- **Shift: no anti-spin** (on by default): while Shift is held, anti-spin is off on the wheels of the grid you control
+  whose steering is off; the steering wheels keep it.
 - **Dust size**: the size of the dust a small 3×3 wheel throws up, times the game's (0 to 1); bigger tyres throw up
   more, in proportion.
 - **Blocks** and every **voxel material**: the friction a tyre gets on it, with the game's value beside it (0 to 1.5).
