@@ -86,8 +86,8 @@ what the wheels did.
   switched off for it.
 - Sliding tyres grip less: Havok gives a contact one friction, sliding or not, so a spinning or sideways sliding tyre
   held the ground as hard as a rolling one. Here a ground contact keeps full friction up to 10 % slip (its surface's
-  speed over the ground against the wheel's, at least 2 m/s) and three quarters from 30 %, as rubber on asphalt does
-  (about 1.0 against 0.75), blended between. Its dust grows up to a fifth bigger and two fifths thicker as it slides.
+  speed over the ground against the wheel's, at least 2 m/s) and half from 30 %, blended between (rubber on asphalt
+  keeps about three quarters; half drifts better). Its dust grows up to a fifth bigger and two fifths thicker as it slides.
   Holding Shift lets the wheels spin past it (see the settings).
 - Dust where the tyre meets the ground: the game keeps a wheel's dust at an offset taken from a contact point of an
   earlier physics step, so it trails behind the wheel by the distance driven in between. Here it is moved every frame to

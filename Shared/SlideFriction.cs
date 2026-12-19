@@ -3,14 +3,14 @@ using VRageMath;
 
 namespace RealWheelPhysics
 {
-    // A tyre grips hardest at a small slip and slides with less: rubber on asphalt about 1.0 against 0.75 (typical tyre
-    // data, not measured for the game's tyres). Havok has one friction for a contact, sliding or not (HkContactPointProperties.Friction):
+    // A tyre grips hardest at a small slip and slides with less (rubber on asphalt about 1.0 against 0.75, typical tyre
+    // data, not measured for the game's tyres; here half, chosen in play for drifting). Havok has one friction for a contact, sliding or not (HkContactPointProperties.Friction):
     // a spinning or sideways sliding tyre held the ground as hard as a rolling one. Here a ground contact's friction drops
     // with the tyre's slip there: its surface's speed over the ground, as a share of the wheel's speed over it.
     internal static class SlideFriction
     {
         // the friction a sliding tyre keeps
-        private const float SlideShare = 0.75f;
+        private const float SlideShare = 0.5f;
 
         // slip as a share of the wheel's speed over the ground: full grip up to GripSlip, sliding from SlideSlip, a blend
         // between
