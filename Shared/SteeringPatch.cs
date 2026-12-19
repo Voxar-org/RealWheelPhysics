@@ -11,9 +11,22 @@ namespace RealWheelPhysics
     // Settings.FullSteering the angle narrows the game's way but only to half (AngleFloor) at top speed; the rate stays the
     // game's. Both come from one speed share in the game's code, (1 - s)^3: it is given as the angle's for the angle, and
     // the game's own again for the rate. Steering twice as fast at a standstill (the ratio's second read) stays.
-    [HarmonyPatch(typeof(MyMotorSuspension), nameof(MyMotorSuspension.Steer))]
+    // Optional, so patched on its own (Startup): a game update that changes Steer turns off only this option.
     internal static class SteeringPatch
     {
+        internal static void Apply(Harmony harmony)
+        {
+            try
+            {
+                harmony.Patch(AccessTools.Method(typeof(MyMotorSuspension), nameof(MyMotorSuspension.Steer)),
+                    transpiler: new HarmonyMethod(typeof(SteeringPatch), nameof(Transpiler)));
+            }
+            catch (Exception ex)
+            {
+                VRage.Utils.MyLog.Default.WriteLineAndConsole(Startup.Name + ": full steering at speed not available: " + ex.Message);
+            }
+        }
+
         // the call's speed ratio, kept for the rate (Steer runs on the game thread)
         private static float speedRatio;
 

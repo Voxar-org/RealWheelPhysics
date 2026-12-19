@@ -15,10 +15,7 @@ Rovers no longer fly off flat ice for no reason.
 
 ## Install
 
-- Players: enable **Real Wheel Physics** in Pulsar's plugin list.
-- Servers: enable the **Real Wheel Physics** server plugin in Magnetar. In multiplayer the server simulates every
-  vehicle, so it needs the plugin as well, and every player needs the client one. Without it on the server, the
-  server's wheels and the players' disagree.
+Enable **Real Wheel Physics** in Pulsar's plugin list. It is made for single player; multiplayer is not supported.
 
 ## Settings
 
@@ -41,7 +38,8 @@ Type `/realwheelphysics` in chat, or use Pulsar's settings button:
 
 Changes act at once and are saved when the window closes, to `Data/RealWheelPhysics.cfg` in Pulsar's folder (or
 `Storage/RealWheelPhysics.cfg` in the game's user data when the plugin is not loaded through Pulsar, and on a server).
-A file in `Storage` from an earlier version is read once and then saved in Pulsar's folder.
+A file in `Storage` from an earlier version is read while Pulsar's folder has none, and the next save writes the
+settings to Pulsar's folder.
 
 **Anti-spin** is an On/Off switch in each suspension's terminal. Off gives that wheel the game's own drive. It is kept
 in the block's Custom Data (`[RealWheelPhysics]` `AntiSpin=false`), so it is saved with the world and blueprints.

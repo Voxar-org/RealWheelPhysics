@@ -27,6 +27,7 @@ namespace RealWheelPhysics
                 RuntimeHelpers.RunClassConstructor(typeof(CharacterSupportPatch).TypeHandle);
                 var patcher = new Harmony(Name);
                 patcher.PatchAll(plugin);
+                SteeringPatch.Apply(patcher);
                 harmony = patcher;
                 MyLog.Default.WriteLineAndConsole(Name + ": loaded");
             }

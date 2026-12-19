@@ -15,8 +15,6 @@
 
     <Description>The server part of Real Wheel Physics: tyres grip the ground with friction on a real tyre's scale, and rovers no longer fly off flat ice.
 
-The server simulates every vehicle, so it needs this plugin, and every player needs the Real Wheel Physics client plugin.
-
 Settings: Storage/RealWheelPhysics.cfg in the server's user data, in the format the client's settings window saves.</Description>
 
     <!-- Only the source code in these folders is compiled -->

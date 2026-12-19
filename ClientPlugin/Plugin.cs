@@ -66,6 +66,8 @@ namespace RealWheelPhysics.Client
             AntiSpinSwitch.AddControls();
             if (chatHooked)
                 return;
+            // the utilities outlive a session (MyAPIUtilities.Static, kept when a session unloads): hooked once
+            utilities.MessageEntered -= OnMessage;
             utilities.MessageEntered += OnMessage;
             chatHooked = true;
         }

@@ -96,11 +96,11 @@ namespace RealWheelPhysics
 
         private static void SetFriction(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
-            if (!Settings.Enabled || value.ContactProperties.IsDisabled)
+            if (!Settings.Enabled)
                 return;
             var grid = WheelMode.GridOf(__instance);
             var wheel = WheelMode.WheelOf(grid);
-            if (wheel == null || grid.Physics == null)
+            if (wheel == null || grid.Physics == null || value.ContactProperties.IsDisabled)
                 return;
             var other = value.GetOtherEntity(grid) as MyEntity;
             float rubber = WheelMode.Rubber(wheel);
@@ -148,12 +148,13 @@ namespace RealWheelPhysics
                 return true; // the game's own handling of every callback its limit lets through
             var other = value.Base.GetOtherEntity(grid, out bool wheelIsA) as MyEntity;
             // the sphere takes everything up to the cut past the tyre's faces, the body what meets its flat face (WheelShape)
-            bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
+            bool shaped = ShapeOf(wheel, state);
+            bool onBody = shaped && state.HasBody
                 && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
             // decided again at every callback: a contact moves across the cut as the wheel turns (a rover righted from its
             // side brings ground back under its spheres)
             var properties = value.ContactProperties;
-            properties.IsDisabled = SwitchedOff(wheel, grid, ref value, onBody); // as MyCharacter switches off a ladder's contacts
+            properties.IsDisabled = shaped && SwitchedOff(wheel, state, grid, ref value, onBody); // as MyCharacter switches off a ladder's contacts
             if (properties.IsDisabled)
                 return false;
             bool runGame = CountGameCallback(value.ContactProperties);
@@ -178,17 +179,34 @@ namespace RealWheelPhysics
         }
 
         // whether this contact is not the shape's to take (WheelShape.SwitchedOff)
-        private static bool SwitchedOff(MyWheel wheel, MyCubeGrid grid, ref HkContactPointEvent value, bool onBody)
+        // The wheel's model frame from its rigid body, in Havok's space as the contact is: the entity's world matrix is
+        // synced only after the step, and lags it by a step's movement (0.17 m sideways in a 10 m/s drift, against a cut of
+        // 0.07 past the Wallaroo's tyre).
+        private static bool SwitchedOff(MyWheel wheel, WheelMode.State state, MyCubeGrid grid, ref HkContactPointEvent value, bool onBody)
         {
+            var body = grid.Physics?.RigidBody;
+            if (body == null)
+                return false;
+            Matrix model = wheel.PositionComp.LocalMatrixRef * body.GetRigidBodyMatrix();
+            var contact = value.ContactPoint;
+            return WheelShape.SwitchedOff(onBody, contact.Position - model.Translation, contact.Normal, model.Up,
+                state.Tyre.AxleMin, state.Tyre.AxleMax, state.Sphere);
+        }
+
+        // the wheel's tyre, sphere and body (WheelMode.State), read once: false until its shapes are the plugin's
+        private static bool ShapeOf(MyWheel wheel, WheelMode.State state)
+        {
+            if (state.ShapeKnown)
+                return true;
             string modelAsset = wheel.BlockDefinition.Model;
             var tyre = TyreModel.Of(modelAsset);
-            var physics = grid.Physics;
-            if (tyre == null || physics == null || !TyreSpherePatch.SphereOf(modelAsset, out float sphere))
+            if (tyre == null || !TyreSpherePatch.SphereOf(modelAsset, out float sphere))
                 return false;
-            var model = wheel.WorldMatrix;
-            var contact = value.ContactPoint;
-            return WheelShape.SwitchedOff(onBody, (Vector3)(physics.ClusterToWorld(contact.Position) - model.Translation), contact.Normal,
-                (Vector3)model.Up, tyre.AxleMin, tyre.AxleMax, sphere);
+            state.Tyre = tyre;
+            state.Sphere = sphere;
+            state.HasBody = TyreSpherePatch.HasBody(modelAsset);
+            state.ShapeKnown = true;
+            return true;
         }
 
         // counts this callback of its contact point for the game; false past the game's own limit
@@ -241,7 +259,7 @@ namespace RealWheelPhysics
                 return;
             string model = block.BlockDefinition.Model;
             HkShape[] tyre;
-            if (!wheel.m_isSuspensionMounted)
+            if (wheel.Stator == null)
             {
                 // off its suspension: the tyre as a cylinder, no contacts switched off (its grid is no wheel's, Apply)
                 lock (Shapes)
@@ -258,7 +276,7 @@ namespace RealWheelPhysics
                 return;
             }
             if (WheelMode.WheelOf(block.CubeGrid) != wheel)
-                return; // on a suspension with more blocks on its grid: the game's collision
+                return; // on a rotor, or on a suspension with more blocks on its grid: the game's collision
             lock (Shapes)
             {
                 if (!Shapes.TryGetValue(model, out tyre))

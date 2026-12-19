@@ -30,6 +30,12 @@ namespace RealWheelPhysics
             internal readonly Traction.Grip Grip = new Traction.Grip();
             // how far the tyre slid at its last ground contact, 0 gripping to 1 sliding (SlideFriction), for its dust
             internal volatile float Slide;
+            // the wheel's tyre, its sphere's radius and whether it has the plugin's body, once its shapes are built
+            // (Patches.ShapeOf): read on every contact callback, kept here rather than looked up under process-wide locks
+            internal TyreModel Tyre;
+            internal float Sphere;
+            internal bool HasBody;
+            internal volatile bool ShapeKnown;
             internal volatile bool Listed;
             // whether the wheel's Friction is on the plugin's 0-1 scale (1) or the game's 0-35 (0)
             internal int FrictionScaled;
@@ -202,12 +208,10 @@ namespace RealWheelPhysics
             var physics = grid?.Physics;
             var body = physics?.RigidBody;
             if (body == null)
-            {
-                // no physics yet (a world loading): its turn comes again next frame
-                lock (Sync)
-                    Wheels.MarkWaiting(wheel);
-                return;
-            }
+                return; // no physics (a world loading, a projection or paste preview): its shape is built in the current
+                        // mode when its physics is made (TyreSpherePatch), its callback limit set then (CallbackLimitPatch),
+                        // its friction scale at its first contact (MatchFrictionScale). Put back to wait, it took a turn
+                        // every frame, and four such wheels stalled every other.
             if (wheel.Stator is MyMotorSuspension suspension && suspension.TopBlock == wheel)
                 PropagateFriction(suspension); // the game's friction; PropagateFrictionPatch scales it in the plugin's mode
             else if (Interlocked.CompareExchange(ref StateOf(wheel).FrictionScaled, 0, 1) == 1)
