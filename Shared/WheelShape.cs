@@ -16,7 +16,7 @@ namespace RealWheelPhysics
     //
     // A sphere cannot fill a tyre: near its faces the tyre's rim lies outside it, and past its faces the sphere sticks
     // out where the tyre is not. So a wheel gets a second shape, its body (TyreBody): a cylinder across the tyre's width,
-    // a little smaller than the sphere so it stays off flat ground. The two share the contacts (Patches): the sphere
+    // smaller than the sphere so flat ground stays out of its reach. The two share the contacts (Patches): the sphere
     // takes everything under the tyre and, past its faces, what carries the wheel (a grid it rests on there); the body
     // takes everything else (grids, floating objects, characters beside or on the tyre). Terrain meets the wheel under
     // the tyre and on its outer face (a bank beside it): it passes the sphere's sides and the rest of the body. A flat side meets the sphere at its pole, past the tyre's face, so without
@@ -29,8 +29,11 @@ namespace RealWheelPhysics
         internal const int SphereIndex = 0, BodyIndex = 1;
         internal const uint ShapeKeyIndexMask = 0xF;
 
-        // the body's radius below the sphere's: it stays off flat ground, where the sphere carries the wheel
-        private const float BodyClearance = 0.02f;
+        // the body's radius below the sphere's: it stays out of reach of flat ground, where the sphere carries the wheel.
+        // Havok makes contact points for shapes within its collision tolerance (MyPhysics: 0.1), and voxel ground collides
+        // 0.05 above the surface drawn (MyPerGameSettings.PhysicsConvexRadius); within reach, the body's switched-off
+        // points called back 600 times a frame on 20 rovers
+        private const float BodyClearance = 0.1f + 0.05f + 0.02f;
 
         // the body's rounding (Havok's usual convex radius), at most a quarter of the tyre's width
         private const float BodyRounding = 0.05f;

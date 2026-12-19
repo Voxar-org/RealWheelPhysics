@@ -43,10 +43,13 @@ namespace RealWheelPhysics
     internal static class WheelVoxelContactPatch
     {
 
-        // cost measurement for tests, off by default: set Measure through reflection, read the counters, Stopwatch ticks
+        // cost measurement for tests, off by default: set Measure through reflection, read the counters. Ticks are
+        // Stopwatch ticks summed over Havok's threads: Ticks the plugin's prefix, TotalTicks the whole callback (the
+        // prefix, the game's handling and the postfix); the call counts split the callbacks by shape and point.
         internal static bool Measure = false;
-        internal static long Ticks;
-        internal static long Calls;
+        internal static long Ticks, TotalTicks;
+        internal static long Calls, BodyCalls, NewCalls, SwitchedCalls;
+        [ThreadStatic] private static long started;
 
         // The game limits a wheel's contact callbacks to 2 per contact point, 1 in simplified simulation
         // (MyWheel.OnAddedToScene); the push (Traction) needs a lasting contact's readings, so WheelCallbackPatch lifts it.
@@ -62,6 +65,7 @@ namespace RealWheelPhysics
             if (!Measure)
                 return Apply(__instance, ref value);
             long start = Stopwatch.GetTimestamp();
+            started = start;
             bool runGame = Apply(__instance, ref value);
             Interlocked.Add(ref Ticks, Stopwatch.GetTimestamp() - start);
             Interlocked.Increment(ref Calls);
@@ -74,7 +78,17 @@ namespace RealWheelPhysics
         // to 2.45, on rubber's 0-1 here 0.07, like ice; this replaces it.
         private static void Postfix(MyGridPhysics __instance, ref HkContactPointEvent value)
         {
-            if (!Settings.Enabled)
+            SetFriction(__instance, ref value);
+            if (Measure && started != 0)
+            {
+                Interlocked.Add(ref TotalTicks, Stopwatch.GetTimestamp() - started);
+                started = 0;
+            }
+        }
+
+        private static void SetFriction(MyGridPhysics __instance, ref HkContactPointEvent value)
+        {
+            if (!Settings.Enabled || value.ContactProperties.IsDisabled)
                 return;
             var grid = WheelMode.GridOf(__instance);
             var wheel = WheelMode.WheelOf(grid);
@@ -92,16 +106,11 @@ namespace RealWheelPhysics
                 friction = wheel.Friction * Settings.BlockFriction;
             else
                 return;
-            // every point of the pair, after the game's own handling (it sets only this callback's point, the 0.07 on
-            // armor among it), and at every callback, so a changed setting reaches lasting contacts too.
-            // MyGridPhysics.RigidBody_CollisionAddedCallbackClient walks a pair's points the same way.
-            var pair = value.Base;
-            int count = pair.NrContactPoints;
-            for (int i = 0; i < count; i++)
-            {
-                var point = pair.GetContactPointPropertiesAt(i);
-                point.Friction = friction;
-            }
+            // this callback's point, after the game's own handling (the 0.07 on armor among it). With the callback limit
+            // lifted (WheelCallbackPatch) every point calls back, a new one at once and a lasting one every
+            // Traction.CallbackDelay frames, so a changed setting reaches lasting contacts within that.
+            var point = value.ContactProperties;
+            point.Friction = friction;
         }
 
         // returns whether the game handles this callback too
@@ -115,12 +124,23 @@ namespace RealWheelPhysics
             WheelMode.Seen(wheel, state);
             if (!Settings.Enabled)
                 return true; // the game's own handling of every callback its limit lets through
+            if (value.ContactProperties.IsDisabled)
+                return false; // switched off at an earlier callback (SwitchedOff), it stays so
             var other = value.Base.GetOtherEntity(grid, out bool wheelIsA) as MyEntity;
             // the sphere carries the wheel; the tyre's body takes everything else (WheelShape)
             bool onBody = TyreSpherePatch.HasBody(wheel.BlockDefinition.Model)
                 && (value.GetShapeKey(wheelIsA ? 0 : 1) & WheelShape.ShapeKeyIndexMask) == WheelShape.BodyIndex;
+            if (Measure)
+            {
+                if (onBody)
+                    Interlocked.Increment(ref BodyCalls);
+                if (value.ContactProperties.IsNew)
+                    Interlocked.Increment(ref NewCalls);
+            }
             if (SwitchedOff(wheel, grid, other, ref value, onBody))
             {
+                if (Measure)
+                    Interlocked.Increment(ref SwitchedCalls);
                 var point = value.ContactProperties;
                 point.IsDisabled = true; // as MyCharacter switches off a ladder's contacts
                 return false;

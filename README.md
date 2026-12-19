@@ -61,7 +61,7 @@ reaches the server in multiplayer.
   through once it moves.)
 - The tyre's body: a sphere cannot fill a tyre (near its faces the rim lies outside it), and a flat side pressed
   against the wheel meets the sphere at its pole, past the tyre's face, where its contacts are switched off. Each wheel
-  also gets a cylinder across the tyre's width, 2 cm smaller than the sphere so it stays off flat ground. It takes
+  also gets a cylinder across the tyre's width, 0.17 m smaller than the sphere so flat ground stays out of Havok's reach. It takes
   everything that does not carry the wheel (grids, floating objects, characters beside or on the tyre); its contacts
   that carry the wheel are switched off. Terrain meets the wheel under the tyre's width and on its outer face (a bank
   beside the wheel); it passes the sphere's sides and the rest of the body. A contact's shape key names the shape it touched. A sphere and
@@ -79,6 +79,22 @@ The game's restitution, braking and sideways help (`MyWheel.SteeringLogic`) are 
 Switching to the game's wheels brings the wheels already in the world back to the game's friction, contact callback
 limit and collision shape: the player's own vehicle at once, the others 4 a frame. Rebuilding a wheel's shape replaces
 its contacts; while driving, the new contact points can bounce it once (not measured).
+
+## Cost
+
+Measured in game with 20 Workshop Wallaroos driving straight at 10 km/h on ice, 30 s each, the plugin on and switched
+to the game's wheels:
+
+| | Plugin on | Game's wheels |
+|---|---|---|
+| Physics step | 2.18–2.24 ms/frame | 2.24 ms/frame |
+| Whole session update | 4.11–4.12 ms/frame | 4.09 ms/frame |
+| Wheel contact callbacks | 159–170 a frame | 248 a frame |
+
+The difference lies within what two runs of the same setting differ by. The plugin's wheels make fewer contact callbacks
+than the game's: the game's call back on each new point's first two frames, the plugin's on its first and then every 4
+frames. `WheelVoxelContactPatch.Measure` (off by default, set through reflection) counts the callbacks by kind and times
+the plugin's parts.
 
 ## Build
 
