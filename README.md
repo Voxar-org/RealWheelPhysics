@@ -8,7 +8,9 @@ Rovers no longer fly off flat ice for no reason.
   manages about 1. A rover sliding sideways in a turn then stops dead on one tyre, pivots over it and is thrown into the
   air. Here the same setting ends at 1.0 (0.97 at 80 %, doubled while braking), so ice (0.50) is slippery and rock
   (1.0) is not.
-- **The drive pushes as hard as each tyre grips.** Anti-spin can be switched off per wheel in its suspension's terminal.
+- **Each tyre drives with as much force as it grips (friction × load), as a real tyre does.** The game spins its wheels
+  far past what they can grip and relies on contact friction, which breaks on voxel terrain. Anti-spin can be switched
+  off per wheel in its suspension's terminal.
 - **Wheels collide at their tyres' centres.** The game's collision spheres sit inboard of the tyres, so a rover's track
   is narrower than its tyres and it tips easily. Here they keep the game's size and move to the tyres' real track
   width.
@@ -56,15 +58,15 @@ what the wheels did.
 - Every contact point between a suspension wheel and the ground gets wheel friction times the ground's friction: the
   voxel material's, or 1 for blocks. The game gives a wheel on an armor block its friction × 0.07, made for its 0–35
   scale; on the plugin's 0–1 that would be as slippery as ice.
-- Traction: the game drives a wheel with a spin far stronger than a tyre grips and leaves the push to Havok's
-  friction, which breaks on voxel ground (a mesh of 1 m triangles without welding: a wheel held upright spins on it at
-  a drive flat ground carries whole). On the ground the plugin turns the drive into the tyre's push itself: the drive
-  at the tyre's radius, at most what its ground contacts hold (friction × normal impulse of the last solve), less what
-  Havok's own friction pushed in the last step, applied at the tyre's centre along the ground, and turns the wheel to
-  roll with the ground. A wheel without a ground reading (in the air, or for the few frames after it touches down)
-  gets the game's drive, but never turns faster than 0.5 m/s over its ground speed. Wheels report their contacts every
-  4 frames for this; the game's own contact handling (dust, trails, sounds) still gets only its 2 callbacks per
-  contact point.
+- Traction: a real tyre's driving force is at most friction × load. The game drives a wheel with a spin far stronger
+  than a tyre grips and leaves the push to Havok's friction, which breaks on voxel ground (a mesh of 1 m triangles
+  without welding: a wheel held upright spins on it at a drive flat ground carries whole). On the ground the plugin
+  makes Havok follow the tyre's rule by applying that force itself: the drive at the tyre's radius, at most what its
+  ground contacts hold (friction × normal impulse of the last solve), less what Havok's own friction pushed in the
+  last step, applied at the tyre's centre along the ground, and turns the wheel to roll with the ground. A wheel
+  without a ground reading (in the air, or for the few frames after it touches down) gets the game's drive, but never
+  turns faster than 0.5 m/s over its ground speed. Wheels report their contacts every 4 frames for this; the game's
+  own contact handling (dust, trails, sounds) still gets only its 2 callbacks per contact point.
 - Wheels at their tyres' centres: each suspension wheel that collides as a sphere keeps the game's sphere, moved along
   the axle to the middle of its tyre, read from the model's vertices. The sphere reaches past the tyre's faces; from
   a fifth of the way from the face to the sphere's pole (7 cm for the Wallaroo), where the tyre is not, every contact

@@ -17,7 +17,7 @@
 
 - A tyre's friction is its suspension's Friction setting, 0 to 1, times the ground's: ice 0.50, rock 1.0.
 - A sliding or spinning tyre keeps half its grip, so rovers can drift. Hold Shift to let the wheels without steering spin.
-- The drive pushes as hard as each tyre grips. Anti-spin can be switched off per wheel in its suspension's terminal.
+- Each tyre drives with as much force as it grips (friction × load), as a real tyre does. Anti-spin can be switched off per wheel in its suspension's terminal.
 - Wheels collide at their tyres' centres, and rocks, walls and blocks beside a tyre meet its side. A rover on its side rests on its tyres.
 - A loose wheel collides as its tyre and axle.
 - Dust comes from under the tyres, sized to the tyre.
